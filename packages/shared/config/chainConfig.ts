@@ -94,11 +94,12 @@ export const CHAIN_CONFIGS: Record<Chain, ChainConfig> = {
         vestingToken: 'VESTS',
         addressPrefix: 'BLT',
         chainId: 'cd8d90f29ae273abec3eaa7731e25934c63eb654d55080caff2ebb7f5df6381f',
+        // Same list as BLURT_CANDIDATES in nodeService.ts (see why there).
         rpcNodes: [
             'https://rpc.drakernoise.com',
-            'https://api.blurt.blog',
-            'https://blurt-rpc.saboin.com',
-            'https://rpc.mahdiyari.info'
+            'https://blurtrpc.dagobert.uk',
+            'https://rpc.blurt.blog',
+            'https://blurt-rpc.saboin.com'
         ],
         explorerUrl: {
             transaction: 'https://blocks.blurtwallet.com/#/tx/{tx}',

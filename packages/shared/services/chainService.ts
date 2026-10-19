@@ -1316,7 +1316,7 @@ export const broadcastOperations = async (
         const nodes: Record<Chain, string[]> = {
             [Chain.HIVE]: ['https://api.deathwing.me', 'https://techcoderx.com', 'https://rpc.mahdiyari.info', 'https://hive-api.3speak.tv'],
             [Chain.STEEM]: ['https://api.steemit.com', 'https://api.steem.fans', 'https://api.justyy.com'],
-            [Chain.BLURT]: ['https://rpc.drakernoise.com', 'https://api.blurt.blog', 'https://blurt-rpc.saboin.com', 'https://rpc.mahdiyari.info']
+            [Chain.BLURT]: BLURT_CANDIDATES
         };
         return nodes[chain] || [];
     };

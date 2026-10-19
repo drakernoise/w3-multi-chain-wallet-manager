@@ -70768,13 +70768,16 @@ const STEEM_CANDIDATES = [
 const BLURT_CANDIDATES = [
   "https://rpc.drakernoise.com",
   // Primary node (user's own node)
-  "https://api.blurt.blog",
-  // Fallback nodes
-  "https://blurt-rpc.saboin.com",
-  "https://rpc.mahdiyari.info"
+  "https://blurtrpc.dagobert.uk",
+  "https://rpc.blurt.blog",
+  "https://blurt-rpc.saboin.com"
 ];
 const DEPRECATED_NODES = /* @__PURE__ */ new Set([
   "https://api.openhive.network"
+]);
+const RETIRED_BLURT_NODES = /* @__PURE__ */ new Set([
+  "https://api.blurt.blog",
+  "https://rpc.mahdiyari.info"
 ]);
 const normalizeNode = (node) => node.replace(/\/+$/, "");
 const sanitizeNode = (chain, node) => {
@@ -70785,6 +70788,9 @@ const sanitizeNode = (chain, node) => {
   }
   if (normalized.includes("blurt.world")) {
     return chain === Chain.BLURT ? BLURT_CANDIDATES[0] : void 0;
+  }
+  if (chain === Chain.BLURT && RETIRED_BLURT_NODES.has(normalized)) {
+    return BLURT_CANDIDATES[0];
   }
   return normalized;
 };
@@ -70947,11 +70953,12 @@ const CHAIN_CONFIGS = {
     vestingToken: "VESTS",
     addressPrefix: "BLT",
     chainId: "cd8d90f29ae273abec3eaa7731e25934c63eb654d55080caff2ebb7f5df6381f",
+    // Same list as BLURT_CANDIDATES in nodeService.ts (see why there).
     rpcNodes: [
       "https://rpc.drakernoise.com",
-      "https://api.blurt.blog",
-      "https://blurt-rpc.saboin.com",
-      "https://rpc.mahdiyari.info"
+      "https://blurtrpc.dagobert.uk",
+      "https://rpc.blurt.blog",
+      "https://blurt-rpc.saboin.com"
     ],
     explorerUrl: {
       transaction: "https://blocks.blurtwallet.com/#/tx/{tx}",
@@ -89996,7 +90003,7 @@ const broadcastOperations = async (chain, activeKey, operations, requestedNode) 
     const nodes = {
       [Chain.HIVE]: ["https://api.deathwing.me", "https://techcoderx.com", "https://rpc.mahdiyari.info", "https://hive-api.3speak.tv"],
       [Chain.STEEM]: ["https://api.steemit.com", "https://api.steem.fans", "https://api.justyy.com"],
-      [Chain.BLURT]: ["https://rpc.drakernoise.com", "https://api.blurt.blog", "https://blurt-rpc.saboin.com", "https://rpc.mahdiyari.info"]
+      [Chain.BLURT]: BLURT_CANDIDATES
     };
     return nodes[chain2] || [];
   };

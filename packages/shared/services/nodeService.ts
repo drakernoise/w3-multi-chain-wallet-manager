@@ -14,15 +14,29 @@ export const STEEM_CANDIDATES = [
     'https://api.steememory.com',
 ];
 
+// Measured 2026-10-19 with get_dynamic_global_properties: the first three answer
+// at the same head; saboin is last because it is often slow or erroring. The old
+// list had only one working Blurt node: api.blurt.blog is not an RPC and
+// rpc.mahdiyari.info is a HIVE node. rpc.beblurt.com is left out because it
+// redirects to rpc.blurt.blog. Keep in step with chainConfig.ts, the Blurt
+// fallbacks in chainService.ts and connect-src in manifest.json.
 export const BLURT_CANDIDATES = [
     'https://rpc.drakernoise.com', // Primary node (user's own node)
-    'https://api.blurt.blog',      // Fallback nodes
-    'https://blurt-rpc.saboin.com',
-    'https://rpc.mahdiyari.info'
+    'https://blurtrpc.dagobert.uk',
+    'https://rpc.blurt.blog',
+    'https://blurt-rpc.saboin.com'
 ];
 
 const DEPRECATED_NODES = new Set([
     'https://api.openhive.network'
+]);
+
+// Nodes the Blurt list used to carry that are not working Blurt RPCs (see
+// BLURT_CANDIDATES). An install may still have one saved as its active Blurt
+// node, so it is replaced on load. Only for Blurt: mahdiyari is a fine HIVE node.
+const RETIRED_BLURT_NODES = new Set([
+    'https://api.blurt.blog',
+    'https://rpc.mahdiyari.info'
 ]);
 
 const normalizeNode = (node: string) => node.replace(/\/+$/, '');
@@ -35,6 +49,9 @@ const sanitizeNode = (chain: Chain, node?: string): string | undefined => {
     }
     if (normalized.includes('blurt.world')) {
         return chain === Chain.BLURT ? BLURT_CANDIDATES[0] : undefined;
+    }
+    if (chain === Chain.BLURT && RETIRED_BLURT_NODES.has(normalized)) {
+        return BLURT_CANDIDATES[0];
     }
     return normalized;
 };
