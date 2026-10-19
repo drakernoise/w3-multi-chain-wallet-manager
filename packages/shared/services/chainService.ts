@@ -1272,10 +1272,37 @@ const broadcastBlurtTransaction = async (nodeUrl: string, operations: any[], key
     };
 };
 
+/**
+ * The order to try nodes in for a broadcast: the node the dApp asked for (the
+ * Keychain API's optional `rpc` argument), then ours, then the fallbacks.
+ *
+ * A dApp may have a reason: the Blurt wallet picks a node at the chain head for
+ * a witness switch-off, where a lagging node lands the transaction too late and
+ * costs a block. The node only ever receives a transaction already signed here,
+ * so honouring it exposes no key; a node that fails just falls through to ours.
+ * Only https, so a page cannot point us at plain-text or local addresses.
+ */
+export const orderBroadcastNodes = (
+    requestedNode: unknown,
+    activeNode: string,
+    fallbacks: string[]
+): string[] => {
+    const clean = (u: string) => u.trim().replace(/\/+$/, '');
+    const requested =
+        typeof requestedNode === 'string' && /^https:\/\/[^\s/]+/.test(requestedNode.trim()) && requestedNode.length < 256
+            ? clean(requestedNode)
+            : null;
+    const ordered = [requested, clean(activeNode), ...fallbacks.map(clean)].filter(
+        (n): n is string => !!n
+    );
+    return Array.from(new Set(ordered));
+};
+
 export const broadcastOperations = async (
     chain: Chain,
     activeKey: string,
-    operations: any[]
+    operations: any[],
+    requestedNode?: string
 ): Promise<{ success: boolean; txId?: string; error?: string; opResult?: any; signatures?: string[]; transaction?: any; signedTx?: any }> => {
     const nodeUrl = getActiveNode(chain);
     console.log('[BroadcastOps] Chain:', chain, 'NodeUrl:', nodeUrl, 'Operations:', operations);
@@ -1321,8 +1348,8 @@ export const broadcastOperations = async (
         throw new Error("Chain not supported");
     };
 
-    // Try primary node first, then fallbacks
-    const nodesToTry = [nodeUrl, ...getFallbackNodes(chain).filter(n => n !== nodeUrl)];
+    // The node the dApp asked for, if any, then ours, then the fallbacks.
+    const nodesToTry = orderBroadcastNodes(requestedNode, nodeUrl, getFallbackNodes(chain));
     let lastError: any = null;
 
     for (const node of nodesToTry) {

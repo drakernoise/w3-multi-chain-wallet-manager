@@ -89980,7 +89980,15 @@ const broadcastBlurtTransaction = async (nodeUrl, operations, key) => {
     transaction: signedTx
   };
 };
-const broadcastOperations = async (chain, activeKey, operations) => {
+const orderBroadcastNodes = (requestedNode, activeNode, fallbacks) => {
+  const clean = (u) => u.trim().replace(/\/+$/, "");
+  const requested = typeof requestedNode === "string" && /^https:\/\/[^\s/]+/.test(requestedNode.trim()) && requestedNode.length < 256 ? clean(requestedNode) : null;
+  const ordered = [requested, clean(activeNode), ...fallbacks.map(clean)].filter(
+    (n) => !!n
+  );
+  return Array.from(new Set(ordered));
+};
+const broadcastOperations = async (chain, activeKey, operations, requestedNode) => {
   const nodeUrl = getActiveNode(chain);
   console.log("[BroadcastOps] Chain:", chain, "NodeUrl:", nodeUrl, "Operations:", operations);
   const cleanOperations = normalizeOperations(operations);
@@ -90016,7 +90024,7 @@ const broadcastOperations = async (chain, activeKey, operations) => {
     }
     throw new Error("Chain not supported");
   };
-  const nodesToTry = [nodeUrl, ...getFallbackNodes(chain).filter((n) => n !== nodeUrl)];
+  const nodesToTry = orderBroadcastNodes(requestedNode, nodeUrl, getFallbackNodes(chain));
   let lastError = null;
   for (const node of nodesToTry) {
     try {

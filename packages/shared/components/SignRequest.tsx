@@ -461,7 +461,8 @@ export const SignRequest: React.FC<SignRequestProps> = ({ requestId, accounts, o
                 const requiredKeyType = selectedKeyType === 'active' ? 'Active' : 'Posting';
                 if (!key) throw new Error(t('sign.key_missing_type').replace('{type}', requiredKeyType));
 
-                const response = await broadcastOperations(account.chain, key, operations);
+                // params[3]: the node the dApp asked to broadcast through, if any.
+                const response = await broadcastOperations(account.chain, key, operations, request.params[3]);
                 if (!response.success) throw new Error(response.error);
 
                 // Compatibility mapping (v1.1.3 robust fix)

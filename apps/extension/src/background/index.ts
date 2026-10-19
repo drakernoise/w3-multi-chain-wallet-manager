@@ -744,7 +744,8 @@ async function tryAutoSign(request: any, sender: any): Promise<any | null> {
             console.log('[Broadcast] Signing as', `@${account.name}`, 'on', account.chain,
                 'with', selectedKeyType, 'key', derivePublicKey(account.chain, keyStr));
 
-            response = await broadcastOperations(account.chain, keyStr, operations);
+            // params[3]: the node the dApp asked to broadcast through, if any.
+            response = await broadcastOperations(account.chain, keyStr, operations, request.params[3]);
 
         } else if (isPost) {
             const title = request.params[1];

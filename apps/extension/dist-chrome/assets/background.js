@@ -642,7 +642,7 @@ async function tryAutoSign(request, sender) {
         "key",
         derivePublicKey(account.chain, keyStr)
       );
-      response = await broadcastOperations(account.chain, keyStr, operations);
+      response = await broadcastOperations(account.chain, keyStr, operations, request.params[3]);
     } else if (isPost) {
       const title = request.params[1];
       const body = request.params[2];

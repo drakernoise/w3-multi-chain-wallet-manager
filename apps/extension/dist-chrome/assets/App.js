@@ -15497,7 +15497,7 @@ const SignRequest = ({ requestId, accounts, onComplete }) => {
         const { key, keyType: selectedKeyType } = selectBroadcastKey(account, keyType, operations);
         const requiredKeyType = selectedKeyType === "active" ? "Active" : "Posting";
         if (!key) throw new Error(t("sign.key_missing_type").replace("{type}", requiredKeyType));
-        const response = await broadcastOperations(account.chain, key, operations);
+        const response = await broadcastOperations(account.chain, key, operations, request.params[3]);
         if (!response.success) throw new Error(response.error);
         const opResult = response.opResult || response.txId;
         const isSplinterlands = /(^|\.)splinterlands\.com$/i.test(domain);
