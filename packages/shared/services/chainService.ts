@@ -1977,23 +1977,29 @@ export const signMessage = (
             const key = HivePrivateKey.fromString(keyStr);
             const prefix = getChainConfig(chain).addressPrefix;
 
-            // Convert message to buffer
+            // Convert message to buffer. isBinary records whether the dApp sent bytes
+            // (a Buffer, serialized or not, or a long hex string) rather than text: only
+            // bytes can be an image upload, and text must be signed exactly as given.
             let msgBuf: Buffer;
+            let isBinary = false;
             if (typeof message === 'object' && !Buffer.isBuffer(message)) {
                 if ((message as any).type === 'Buffer' && Array.isArray((message as any).data)) {
                     msgBuf = Buffer.from((message as any).data);
+                    isBinary = true;
                 } else {
                     msgBuf = Buffer.from(JSON.stringify(message));
                 }
             } else if (Buffer.isBuffer(message)) {
                 msgBuf = message;
+                isBinary = true;
             } else if (typeof message === 'string') {
                 // CRITICAL FIX: Check if the string is a JSON-serialized Buffer
                 // This happens when dApps send Buffer objects through chrome.runtime.sendMessage
                 try {
                     const parsed = JSON.parse(message);
-                    if (parsed.type === 'Buffer' && Array.isArray(parsed.data)) {
+                    if (parsed?.type === 'Buffer' && Array.isArray(parsed.data)) {
                         msgBuf = Buffer.from(parsed.data);
+                        isBinary = true;
                     } else {
                         msgBuf = Buffer.from(message);
                     }
@@ -2013,6 +2019,7 @@ export const signMessage = (
             if (chain === Chain.BLURT && typeof message === 'string' && message.length > 200 && /^[0-9a-fA-F]+$/.test(message)) {
                 try {
                     msgBuf = Buffer.from(message, 'hex');
+                    isBinary = true;
                 } catch (e) {
                     // Fallback to standard conversion if hex fails
                 }
@@ -2020,8 +2027,10 @@ export const signMessage = (
 
             let hash: Buffer;
 
-            // We detect image uploads by checking if it's a large binary buffer (> 200 bytes is safe threshold for image)
-            if (chain === Chain.BLURT && msgBuf.length > 200) {
+            // An image upload is a large binary buffer (> 200 bytes). Text is never one:
+            // a sign-in challenge just over 200 characters used to get the prefix too,
+            // and its signature failed verification (steckhalma.dagobert.uk).
+            if (chain === Chain.BLURT && isBinary && msgBuf.length > 200) {
                 // Check if the buffer already starts with 'ImageSigningChallenge'
                 const challengePrefix = Buffer.from('ImageSigningChallenge', 'utf-8');
                 const alreadyHasPrefix = msgBuf.slice(0, challengePrefix.length).equals(challengePrefix);

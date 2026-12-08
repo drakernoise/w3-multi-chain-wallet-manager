@@ -90533,19 +90533,23 @@ const signMessage = (chain, message, keyStr, _useLegacySigner = false) => {
       const key = indexBrowserExports$1.PrivateKey.fromString(keyStr);
       const prefix = getChainConfig(chain).addressPrefix;
       let msgBuf;
+      let isBinary = false;
       if (typeof message === "object" && !Buffer.isBuffer(message)) {
         if (message.type === "Buffer" && Array.isArray(message.data)) {
           msgBuf = Buffer.from(message.data);
+          isBinary = true;
         } else {
           msgBuf = Buffer.from(JSON.stringify(message));
         }
       } else if (Buffer.isBuffer(message)) {
         msgBuf = message;
+        isBinary = true;
       } else if (typeof message === "string") {
         try {
           const parsed = JSON.parse(message);
-          if (parsed.type === "Buffer" && Array.isArray(parsed.data)) {
+          if (parsed?.type === "Buffer" && Array.isArray(parsed.data)) {
             msgBuf = Buffer.from(parsed.data);
+            isBinary = true;
           } else {
             msgBuf = Buffer.from(message);
           }
@@ -90558,11 +90562,12 @@ const signMessage = (chain, message, keyStr, _useLegacySigner = false) => {
       if (chain === Chain.BLURT && typeof message === "string" && message.length > 200 && /^[0-9a-fA-F]+$/.test(message)) {
         try {
           msgBuf = Buffer.from(message, "hex");
+          isBinary = true;
         } catch (e) {
         }
       }
       let hash;
-      if (chain === Chain.BLURT && msgBuf.length > 200) {
+      if (chain === Chain.BLURT && isBinary && msgBuf.length > 200) {
         const challengePrefix = Buffer.from("ImageSigningChallenge", "utf-8");
         const alreadyHasPrefix = msgBuf.slice(0, challengePrefix.length).equals(challengePrefix);
         if (alreadyHasPrefix) {
