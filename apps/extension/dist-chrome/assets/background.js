@@ -225,6 +225,12 @@ function detectChainFromUrl(url = "") {
     return null;
   }
 }
+function resolveRequestChain(url, request) {
+  const fromUrl = detectChainFromUrl(url);
+  if (fromUrl) return fromUrl;
+  const hint = request?.requestChain;
+  return hint === "HIVE" || hint === "BLURT" || hint === "STEEM" ? hint : null;
+}
 async function resolveBestAccountForRequest(accounts, username, detectedChain, normalizedKeyType = "") {
   const potentialAccounts = accounts.filter((a) => a.name === username);
   if (potentialAccounts.length === 0) return null;
@@ -384,7 +390,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
           console.warn("[Gravity] Failed to send auto-sign response:", e);
         }
       } else {
-        const chainHint = detectChainFromUrl(sender.url || sender.tab?.url);
+        const chainHint = resolveRequestChain(sender.url || sender.tab?.url, request);
         const normalizedRequest = { ...request, _gravityOriginalParams: originalParams };
         const reqData = {
           data: normalizedRequest,
@@ -523,7 +529,7 @@ async function tryAutoSign(request, sender) {
     const session = await chrome.storage.session.get(["session_accounts"]);
     if (!session.session_accounts || session.session_accounts.length === 0) return null;
     const url = sender?.tab?.url || sender?.url || "";
-    const detectedChain = detectChainFromUrl(url);
+    const detectedChain = resolveRequestChain(url, request);
     let requestedKeyType = normalizeKeyType(request.params?.[2]);
     if (!requestedKeyType && (request.method === "requestBroadcast" || request.method === "broadcast")) {
       const requestOps = Array.isArray(request.params?.[1]) ? request.params[1] : [];

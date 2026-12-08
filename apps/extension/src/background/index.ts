@@ -149,6 +149,22 @@ function detectChainFromUrl(url: string = ""): string | null {
 }
 
 
+/**
+ * The chain a dApp request targets.
+ *
+ * A known host wins: some Blurt front ends call window.hive_keychain. On any other host
+ * the provider alias the page called (blurt_keychain → BLURT, steem_keychain → STEEM,
+ * hive_keychain → HIVE) is the only signal there is. Without it a site such as a game
+ * on its own domain got no chain at all, the first stored entry for the name signed,
+ * and a Blurt login was signed with the Hive posting key.
+ */
+function resolveRequestChain(url: string, request: any): string | null {
+    const fromUrl = detectChainFromUrl(url);
+    if (fromUrl) return fromUrl;
+    const hint = request?.requestChain;
+    return hint === 'HIVE' || hint === 'BLURT' || hint === 'STEEM' ? hint : null;
+}
+
 async function resolveBestAccountForRequest(accounts: any[], username: string, detectedChain: string | null, normalizedKeyType: 'posting' | 'active' | 'memo' | '' = '') {
     const potentialAccounts = accounts.filter((a: any) => a.name === username);
     if (potentialAccounts.length === 0) return null;
@@ -386,7 +402,7 @@ chrome.runtime.onMessage.addListener((request: any, sender: any, sendResponse: F
                     console.warn('[Gravity] Failed to send auto-sign response:', e);
                 }
             } else {
-                const chainHint = detectChainFromUrl(sender.url || sender.tab?.url);
+                const chainHint = resolveRequestChain(sender.url || sender.tab?.url, request);
 
                 // ENSURE normalization happened before storing
                 const normalizedRequest = { ...request, _gravityOriginalParams: originalParams };
@@ -592,7 +608,7 @@ async function tryAutoSign(request: any, sender: any): Promise<any | null> {
 
         // 1. Detect context from URL to know which chain we are targeting
         const url = sender?.tab?.url || sender?.url || "";
-        const detectedChain = detectChainFromUrl(url);
+        const detectedChain = resolveRequestChain(url, request);
 
         // 2. Find account matching Name AND Chain (if known).
         // Many dApps (blurt.blog's condenser among them) send no keyType at all. Without
