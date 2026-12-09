@@ -8,11 +8,6 @@ declare module '@blurtfoundation/blurtjs' {
     export const utils: any;
 }
 
-declare module '@hiveio/hive-js' {
-    const content: any;
-    export default content;
-}
-
 declare module 'hive-tx' {
     const content: any;
     export default content;

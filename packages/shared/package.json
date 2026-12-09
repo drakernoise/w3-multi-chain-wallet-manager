@@ -4,13 +4,12 @@
     "private": true,
     "main": "./index.ts",
     "dependencies": {
-        "@hiveio/dhive": "^1.2.8",
-        "dsteem": "^0.11.3",
-        "axios": "^1.13.5",
         "@capacitor/core": "^6.0.0",
         "@capacitor/preferences": "^6.0.0",
-        "socket.io-client": "^4.7.2",
-        "qrcode.react": "^3.1.0"
+        "@hiveio/dhive": "^1.2.8",
+        "dsteem": "^0.11.3",
+        "qrcode.react": "^3.1.0",
+        "socket.io-client": "^4.7.2"
     },
     "devDependencies": {
         "typescript": "^5.0.2"

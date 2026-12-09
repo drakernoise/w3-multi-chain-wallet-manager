@@ -16,6 +16,15 @@
     "typescript": "^5.0.2"
   },
   "overrides": {
-    "engine.io-client": "^6.6.6"
+    "engine.io-client": {
+      ".": "^6.6.6",
+      "ws": "^8.23.0"
+    },
+    "@blurtfoundation/blurtjs": {
+      "ws": "^5.2.8"
+    },
+    "cross-fetch@1": {
+      "node-fetch": "^2.7.0"
+    }
   }
 }

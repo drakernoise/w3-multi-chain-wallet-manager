@@ -2439,7 +2439,7 @@ video {
 .ease-out {
   transition-timing-function: cubic-bezier(0, 0, 0.2, 1);
 }
-@keyframes float {
+  @keyframes float {
 
     0%,
     100% {
@@ -2450,7 +2450,8 @@ video {
       transform: translateY(-10px);
     }
   }
-.animate-float {
+
+  .animate-float {
     animation: float 6s ease-in-out infinite;
   }
 
