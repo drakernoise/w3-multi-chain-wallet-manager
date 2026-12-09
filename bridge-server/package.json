@@ -1,0 +1,17 @@
+{
+    "name": "gravity-bridge-server",
+    "version": "1.0.0",
+    "description": "Relays end-to-end encrypted messages between two Gravity Wallet devices",
+    "main": "index.js",
+    "private": true,
+    "scripts": {
+        "start": "node index.js",
+        "test": "node test.js"
+    },
+    "dependencies": {
+        "socket.io": "^4.8.1"
+    },
+    "devDependencies": {
+        "socket.io-client": "^4.8.4"
+    }
+}

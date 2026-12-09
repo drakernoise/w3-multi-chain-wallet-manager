@@ -1,0 +1,7 @@
+services:
+  bridge-server:
+    build: .
+    container_name: gravity-bridge-server
+    restart: always
+    ports:
+      - "127.0.0.1:3031:3030"

@@ -1,7 +1,36 @@
 import './ws-polyfill.js';
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["./App.js","./chainService.js","./index.js","./index2.js"])))=>i.map(i=>d[i]);
-import './modulepreload-polyfill.js';
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["./App.js","./chainService.js","./index.js"])))=>i.map(i=>d[i]);
 import { B as Buffer$1, g as getDefaultExportFromCjs } from './index.js';
+
+true              &&(function polyfill() {
+	const relList = document.createElement("link").relList;
+	if (relList && relList.supports && relList.supports("modulepreload")) return;
+	for (const link of document.querySelectorAll("link[rel=\"modulepreload\"]")) processPreload(link);
+	new MutationObserver((mutations) => {
+		for (const mutation of mutations) {
+			if (mutation.type !== "childList") continue;
+			for (const node of mutation.addedNodes) if (node.tagName === "LINK" && node.rel === "modulepreload") processPreload(node);
+		}
+	}).observe(document, {
+		childList: true,
+		subtree: true
+	});
+	function getFetchOpts(link) {
+		const fetchOpts = {};
+		if (link.integrity) fetchOpts.integrity = link.integrity;
+		if (link.referrerPolicy) fetchOpts.referrerPolicy = link.referrerPolicy;
+		if (link.crossOrigin === "use-credentials") fetchOpts.credentials = "include";
+		else if (link.crossOrigin === "anonymous") fetchOpts.credentials = "omit";
+		else fetchOpts.credentials = "same-origin";
+		return fetchOpts;
+	}
+	function processPreload(link) {
+		if (link.ep) return;
+		link.ep = true;
+		const fetchOpts = getFetchOpts(link);
+		fetch(link.href, fetchOpts);
+	}
+}());
 
 const scriptRel = 'modulepreload';const assetsURL = function(dep, importerUrl) { return new URL(dep, importerUrl).href };const seen = {};const __vitePreload = function preload(baseModule, deps, importerUrl) {
 	let promise = Promise.resolve();
@@ -587,7 +616,7 @@ loader.innerHTML = '<div><h2>INITIALIZING GRAVITY...</h2><p style="font-size:12p
 loader.style.cssText = "position:fixed;top:0;left:0;width:100%;height:100%;background:#000;color:#0ff;display:flex;justify-content:center;align-items:center;z-index:99999;font-family:monospace;text-align:center;";
 document.body.appendChild(loader);
 console.log("Gravity: Requesting App module...");
-__vitePreload(async () => { const {default: App} = await import('./App.js').then(n => n.A);return { default: App }},true              ?__vite__mapDeps([0,1,2,3]):void 0,import.meta.url).then(({ default: App }) => {
+__vitePreload(async () => { const {default: App} = await import('./App.js').then(n => n.A);return { default: App }},true              ?__vite__mapDeps([0,1,2]):void 0,import.meta.url).then(({ default: App }) => {
   console.log("Gravity: App module resolved. Unmounting loader and starting React.");
   const l = document.getElementById("gravity-loader");
   if (l) l.remove();

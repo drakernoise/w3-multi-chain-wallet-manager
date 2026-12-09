@@ -18,7 +18,7 @@ import {
   HistoryItem
 } from '@services/chainService'
 import { ensureMobileInternalKey, getVault, saveVault, tryRestoreSession, unlockVaultWithCachedSession } from '@services/cryptoService'
-import { chatService } from '@services/chatService'
+import { clearLegacyChatData } from '@services/legacyChatCleanup'
 import { storageService } from '@services/storageService'
 import { mobileProvider, SignRequest as MobileSignRequest } from './services/mobileProvider'
 import { SignRequestModal } from './components/SignRequestModal'
@@ -29,7 +29,6 @@ import './App.css'
 
 // Shared Components
 import { WalletView } from '@components/WalletView'
-import { ChatView } from '@components/ChatView'
 import { MultiSig } from '@components/MultiSig'
 import { BrowserView } from './components/BrowserView'
 import { TransferModal } from '@components/TransferModal'
@@ -275,7 +274,7 @@ function MobileContent() {
   const [needsSave, setNeedsSave] = useState(false)
 
   // Navigation & View State
-  const [currentView, setCurrentView] = useState<'wallets' | 'multisig' | 'bridge' | 'chat' | 'settings' | 'explorer'>('wallets')
+  const [currentView, setCurrentView] = useState<'wallets' | 'multisig' | 'bridge' | 'settings' | 'explorer'>('wallets')
   const [activeChain, setActiveChain] = useState<Chain>(Chain.BLURT)
 
   // Bridge State
@@ -313,6 +312,10 @@ function MobileContent() {
   const accountsRef = useRef<Account[]>([])
   const historyCacheRef = useRef<HistoryCache>({})
   const historySyncInFlightRef = useRef<Set<string>>(new Set())
+
+  useEffect(() => {
+    clearLegacyChatData()
+  }, [])
 
   useEffect(() => {
     storageService.getItem(LAST_WALLET_CHAIN_STORAGE_KEY)
@@ -484,9 +487,6 @@ function MobileContent() {
     bridgeService.onSyncAccounts = (payload) => {
       console.log('[Mobile] Sync payload received:', payload)
       const accounts = payload.accounts || []
-      if (payload.chatIdentity) {
-        chatService.restoreSyncIdentity(payload.chatIdentity)
-      }
       setWalletState(prev => ({
         ...prev,
         accounts,
@@ -502,7 +502,7 @@ function MobileContent() {
       setNeedsSave(true)
       setIsVerifying(false)
       setShowPinPrompt(false)
-      showToast(payload.chatIdentity ? "Accounts and chat identity imported successfully!" : "Accounts imported from extension successfully!")
+      showToast("Accounts imported from extension successfully!")
     }
     bridgeService.init()
 
@@ -1124,10 +1124,6 @@ function MobileContent() {
       }
     })
 
-    if (payload.chatIdentity) {
-      chatService.restoreSyncIdentity(payload.chatIdentity)
-    }
-
     setWalletState(prev => ({
       ...prev,
       accounts: mergedAccounts,
@@ -1137,7 +1133,7 @@ function MobileContent() {
       useTOTP: payload.settings?.useTOTP ?? prev.useTOTP
     }))
     await persistAccountsVault(mergedAccounts)
-    showToast(payload.chatIdentity ? 'Wallet and chat identity imported from another device' : 'Wallet imported from another device')
+    showToast('Wallet imported from another device')
   }
 
   const startScan = async () => {
@@ -1337,14 +1333,6 @@ function MobileContent() {
           </div>
         )}
 
-        {/* CHAT VIEW */}
-        {currentView === 'chat' && (
-          <div className="h-full w-full">
-            <ChatView
-              onClose={() => setCurrentView('wallets')}
-            />
-          </div>
-        )}
         {/* EXPLORER VIEW */}
         {currentView === 'explorer' && (
           <div className="h-full w-full">
@@ -1397,15 +1385,6 @@ function MobileContent() {
         >
           <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
           <span className={`text-[8px] font-black uppercase tracking-widest ${currentView === 'bridge' ? 'border-b border-purple-400' : ''}`}>Bridge</span>
-        </button>
-
-        <button
-          onClick={() => setCurrentView('chat')}
-          className={`flex flex-col items-center gap-1.5 transition-all outline-none bg-transparent border-none p-0 ${currentView === 'chat' ? 'text-purple-400 opacity-100' : 'opacity-30'}`}
-          style={{ backgroundColor: 'transparent' }}
-        >
-          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" /></svg>
-          <span className={`text-[8px] font-black uppercase tracking-widest ${currentView === 'chat' ? 'border-b border-purple-400' : ''}`}>Chat</span>
         </button>
 
         <button

@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Account, SyncPayload } from '../types';
 import { deviceTransferService } from '../services/deviceTransferService';
-import { chatService } from '../services/chatService';
 import { useTranslation } from '../contexts/LanguageContext';
 
 interface SyncExportModalProps {
@@ -38,10 +37,8 @@ export const SyncExportModal: React.FC<SyncExportModalProps> = ({ accounts, wall
     }, []);
 
     const payloadSummary = useMemo(() => {
-        const chatIdentity = chatService.getSyncIdentity();
         return {
             accountCount: accounts.length,
-            chatIdentity: !!chatIdentity,
             settingsCount: [
                 walletConfig?.useGoogleAuth,
                 walletConfig?.useBiometrics,
@@ -62,11 +59,6 @@ export const SyncExportModal: React.FC<SyncExportModalProps> = ({ accounts, wall
                 useTOTP: walletConfig?.useTOTP
             }
         };
-
-        const chatIdentity = chatService.getSyncIdentity();
-        if (chatIdentity) {
-            payload.chatIdentity = chatIdentity;
-        }
 
         return payload;
     };
@@ -131,10 +123,6 @@ export const SyncExportModal: React.FC<SyncExportModalProps> = ({ accounts, wall
                         <div className="flex justify-between text-xs">
                             <span className="text-slate-500">{t('pair.settings_label')}</span>
                             <span className="font-bold text-white">{payloadSummary.settingsCount ? t('pair.included') : t('pair.basic_only')}</span>
-                        </div>
-                        <div className="flex justify-between text-xs">
-                            <span className="text-slate-500">{t('pair.chat_identity_label')}</span>
-                            <span className="font-bold text-white">{payloadSummary.chatIdentity ? t('pair.included') : t('pair.not_found')}</span>
                         </div>
                     </div>
 

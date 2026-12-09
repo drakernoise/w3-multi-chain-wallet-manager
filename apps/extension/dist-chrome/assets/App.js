@@ -1,7 +1,6 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["./web.js","./main.js","./modulepreload-polyfill.js","./index.js","./main.css","./chainService.js","./index2.js"])))=>i.map(i=>d[i]);
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["./web.js","./main.js","./index.js","./main.css","./chainService.js"])))=>i.map(i=>d[i]);
 import { _ as __vitePreload, r as reactExports, j as jsxRuntimeExports, R as React } from './main.js';
 import { y as global, z as requireCryptoBrowserify, V as ViewState, C as Chain, A as checkAccountExists, o as formatAssetAmount, p as broadcastPowerUp, q as broadcastPowerDown, t as broadcastDelegation, B as broadcastSavingsDeposit, D as broadcastSavingsWithdraw, E as fetchAccountData, F as broadcastRCDelegate, G as broadcastRCUndelegate, H as broadcastBulkTransfer, e as broadcastCustomJson, I as fetchCustomJsonEventsForAccounts, J as calculateThresholdProgress, K as getAccountAuthorities, L as createUnsignedTransaction, M as signTransactionEnvelope, N as selectBroadcastSignatures, O as broadcastSignedTransaction, P as indexBrowserExports, Q as indexBrowserExports$1, v as validateAccountKeys, n as normalizeKeyType, c as broadcastTransfer, d as broadcastVote, s as signMessage, x as encodeMemo, w as decodeMemo, h as selectBroadcastKey, j as broadcastOperations, u as broadcastWitnessVote, R as fetchBalances, S as detectWeb3Context, b as benchmarkNodes } from './chainService.js';
-import { l as lookup } from './index2.js';
 import { a as Buffer, g as getDefaultExportFromCjs } from './index.js';
 
 /*! Capacitor: https://capacitorjs.com/ - MIT License */
@@ -401,14 +400,14 @@ class WebPlugin {
  * Safely web encode a string value (inspired by js-cookie)
  * @param str The string value to encode
  */
-const encode = (str) => encodeURIComponent(str)
+const encode$1 = (str) => encodeURIComponent(str)
     .replace(/%(2[346B]|5E|60|7C)/g, decodeURIComponent)
     .replace(/[()]/g, escape);
 /**
  * Safely web decode a string value (inspired by js-cookie)
  * @param str The string value to decode
  */
-const decode = (str) => str.replace(/(%[\dA-F]{2})+/gi, decodeURIComponent);
+const decode$2 = (str) => str.replace(/(%[\dA-F]{2})+/gi, decodeURIComponent);
 class CapacitorCookiesPluginWeb extends WebPlugin {
     async getCookies() {
         const cookies = document.cookie;
@@ -418,8 +417,8 @@ class CapacitorCookiesPluginWeb extends WebPlugin {
                 return;
             // Replace first "=" with CAP_COOKIE to prevent splitting on additional "="
             let [key, value] = cookie.replace(/=/, 'CAP_COOKIE').split('CAP_COOKIE');
-            key = decode(key).trim();
-            value = decode(value).trim();
+            key = decode$2(key).trim();
+            value = decode$2(value).trim();
             cookieMap[key] = value;
         });
         return cookieMap;
@@ -427,8 +426,8 @@ class CapacitorCookiesPluginWeb extends WebPlugin {
     async setCookie(options) {
         try {
             // Safely Encoded Key/Value
-            const encodedKey = encode(options.key);
-            const encodedValue = encode(options.value);
+            const encodedKey = encode$1(options.key);
+            const encodedValue = encode$1(options.value);
             // Clean & sanitize options
             const expires = `; expires=${(options.expires || '').replace('expires=', '')}`; // Default is "; expires="
             const path = (options.path || '/').replace('path=', ''); // Default is "path=/"
@@ -667,7 +666,7 @@ registerPlugin('CapacitorHttp', {
 });
 
 const Preferences = registerPlugin('Preferences', {
-    web: () => __vitePreload(() => import('./web.js'),true              ?__vite__mapDeps([0,1,2,3,4,5,6]):void 0,import.meta.url).then(m => new m.PreferencesWeb()),
+    web: () => __vitePreload(() => import('./web.js'),true              ?__vite__mapDeps([0,1,2,3,4]):void 0,import.meta.url).then(m => new m.PreferencesWeb()),
 });
 
 const isNativePlatform = () => {
@@ -799,6 +798,88 @@ const storageService = {
       });
     }
     localStorage.clear();
+  }
+};
+
+const CHAT_PREFIX = "gravity_chat_";
+const STORED_CHAT_KEYS = ["gravity_chat_key", "gravity_chat_pub"];
+async function clearLegacyChatData() {
+  try {
+    const stale = [];
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith(CHAT_PREFIX)) stale.push(key);
+    }
+    stale.forEach((key) => localStorage.removeItem(key));
+    await Promise.all(STORED_CHAT_KEYS.map((key) => storageService.removeItem(key)));
+  } catch (e) {
+    console.warn("Gravity: could not remove the old chat data", e);
+  }
+}
+
+const authenticateWithGoogle = async () => {
+  return new Promise((resolve) => {
+    setTimeout(() => {
+      resolve({ id: "google_user_123", email: "user@example.com" });
+    }, 1e3);
+  });
+};
+const authenticateWithDevice = async () => {
+  return new Promise((resolve) => {
+    setTimeout(() => {
+      resolve({ id: "device_user_123" });
+    }, 1e3);
+  });
+};
+const isBiometricsAvailable = async () => {
+  if (!window.PublicKeyCredential) return false;
+  try {
+    const available = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+    return available;
+  } catch (e) {
+    console.warn("Biometric check failed or not supported in this context", e);
+    return false;
+  }
+};
+const registerBiometrics = async () => {
+  try {
+    const challenge = new Uint8Array(32);
+    window.crypto.getRandomValues(challenge);
+    const host = window.location.hostname || "";
+    const isValidDomain = host.includes(".") && host.length < 40;
+    const publicKeyCredentialCreationOptions = {
+      challenge,
+      rp: {
+        name: "Gravity Wallet",
+        id: isValidDomain ? host : void 0
+      },
+      user: {
+        id: window.crypto.getRandomValues(new Uint8Array(16)),
+        name: "gravity_user_" + Math.floor(Math.random() * 1e4),
+        displayName: "Gravity Wallet Owner"
+      },
+      pubKeyCredParams: [
+        { alg: -7, type: "public-key" },
+        // ES256
+        { alg: -257, type: "public-key" },
+        // RS256
+        { alg: -8, type: "public-key" }
+        // Ed25519
+      ],
+      authenticatorSelection: {
+        userVerification: "required",
+        residentKey: "preferred"
+      },
+      timeout: 12e4,
+      attestation: "none"
+    };
+    const credential = await navigator.credentials.create({
+      publicKey: publicKeyCredentialCreationOptions
+    });
+    return !!credential;
+  } catch (error) {
+    console.error("Biometric registration failed:", error);
+    return false;
   }
 };
 
@@ -1153,13 +1234,13 @@ async function exportKeyToBase64(key) {
 async function importKeyFromBase64(base64, type) {
   const binary = atob(base64);
   const buffer = Uint8Array.from(binary, (c) => c.charCodeAt(0));
-  const format = type === "public" ? "spki" : "pkcs8";
+  const format = "spki" ;
   return window.crypto.subtle.importKey(
     format,
     buffer,
     { name: "ECDH", namedCurve: "P-256" },
     true,
-    type === "public" ? [] : ["deriveKey", "deriveBits"]
+    [] 
   );
 }
 async function deriveSharedSecret(privateKey, publicKey) {
@@ -1207,795 +1288,6 @@ async function decryptMessage(base64Bundle, sharedKey) {
     return "[Encrypted Message - Cannot Decrypt]";
   }
 }
-
-class ChatService {
-  constructor() {
-    this.socket = null;
-    this.userId = null;
-    this.username = null;
-    // Callbacks for UI updates
-    this.messageListeners = /* @__PURE__ */ new Set();
-    this.onRoomUpdated = null;
-    this.onRoomAdded = null;
-    this.onAuthSuccess = null;
-    this.onAuthenticated = null;
-    // Alias for AuthSuccess
-    this.onError = null;
-    this.onStatusChange = null;
-    this.rooms = [];
-    this.serverUrl = "https://chat.gravitywallet.drakernoise.com";
-    this.roomUpdateDebounceTimer = null;
-  }
-  addMessageListener(listener) {
-    this.messageListeners.add(listener);
-  }
-  removeMessageListener(listener) {
-    this.messageListeners.delete(listener);
-  }
-  init() {
-    if (this.socket?.connected) return;
-    this.socket = lookup(this.serverUrl, {
-      transports: ["websocket", "polling"],
-      reconnectionAttempts: 5,
-      reconnectionDelay: 1e3,
-      autoConnect: true
-    });
-    this.socket.on("connect", async () => {
-      console.log("Connected to Chat Server");
-      if (this.onStatusChange) this.onStatusChange("connected");
-      window.dispatchEvent(new Event("chat-connected"));
-      const storedUser = localStorage.getItem("gravity_chat_username");
-      const storedKey = localStorage.getItem("gravity_chat_priv");
-      const storedId = localStorage.getItem("gravity_chat_id");
-      if (storedUser && !storedKey) {
-        console.warn("Chat: Stored username without private key. Clearing stale identity.");
-        localStorage.removeItem("gravity_chat_id");
-        localStorage.removeItem("gravity_chat_username");
-        localStorage.removeItem("gravity_chat_priv");
-        localStorage.removeItem("gravity_chat_pub");
-        if (this.onStatusChange) this.onStatusChange("disconnected", "Missing chat key");
-        return;
-      }
-      if (storedUser && storedKey) {
-        console.log("Auto-logging in as", storedUser);
-        if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.sendMessage) {
-          const pubKey = localStorage.getItem("gravity_chat_pub") || "";
-          chrome.runtime.sendMessage({
-            type: "CHAT_SYNC_CREDS",
-            data: {
-              username: storedUser,
-              privateKey: storedKey,
-              publicKey: pubKey
-            }
-          }).catch(() => {
-          });
-        }
-        await this.authenticateWithSignature(storedId, storedUser);
-      }
-    });
-    this.setupListeners();
-  }
-  isConnected() {
-    return !!this.socket?.connected;
-  }
-  syncPushSubscription(sub) {
-    if (this.socket?.connected) {
-      console.log("Chat: Manual Push Sync");
-      this.socket.emit("store_push_subscription", sub);
-    }
-  }
-  setupListeners() {
-    if (!this.socket) return;
-    this.socket.on("disconnect", () => {
-      if (this.onStatusChange) this.onStatusChange("disconnected");
-      window.dispatchEvent(new Event("chat-disconnected"));
-    });
-    this.socket.on("connect_error", (err) => {
-      if (this.onStatusChange) this.onStatusChange("disconnected", err.message);
-    });
-    this.socket.on("auth_challenge", async (data) => {
-      console.log("Received auth challenge");
-      const storedKey = localStorage.getItem("gravity_chat_priv");
-      if (storedKey) {
-        try {
-          const signature = await this.signChallenge(data.challenge, storedKey);
-          this.socket?.emit("verify_signature", { signature });
-        } catch (e) {
-          console.error("Auto-signing challenge failed", e);
-        }
-      }
-    });
-    this.socket.on("auth_success", (data) => {
-      if (this.userId === data.id && this.rooms.length > 0) {
-        console.log(`Ignoring duplicate auth_success for ${data.username}`);
-        return;
-      }
-      this.userId = data.id;
-      this.username = data.username;
-      this.rooms = data.rooms.map((r) => ({
-        ...r,
-        messages: [],
-        unreadCount: 0
-      }));
-      console.log(`Auth Success! Received ${this.rooms.length} rooms:`, this.rooms.map((r) => r.name));
-      if (data.pendingInvites && data.pendingInvites.length > 0) {
-        console.log(`Received ${data.pendingInvites.length} pending invites`);
-        if (typeof chrome !== "undefined" && chrome.runtime) {
-          chrome.runtime.sendMessage({
-            type: "UPDATE_BADGE",
-            count: data.pendingInvites.length
-          }).catch(() => {
-          });
-        }
-        data.pendingInvites.forEach((invite) => {
-          if (this.onError) {
-            this.onError(`You were invited to "${invite.roomName}" by ${invite.invitedBy}`);
-          }
-        });
-      }
-      localStorage.setItem("gravity_chat_id", data.id);
-      localStorage.setItem("gravity_chat_username", data.username);
-      if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
-        chrome.storage.local.get(["gravity_push_sub"], (res) => {
-          if (res && res.gravity_push_sub) {
-            try {
-              const sub = JSON.parse(res.gravity_push_sub);
-              console.log("Chat: Syncing WebPush Sub");
-              this.socket?.emit("store_push_subscription", sub);
-            } catch (e) {
-            }
-          }
-        });
-      }
-      if (this.onAuthSuccess) this.onAuthSuccess({ id: data.id, username: data.username });
-      if (this.onAuthenticated) this.onAuthenticated(data.id, data.username);
-      this.notifyRoomUpdate();
-    });
-    this.socket.on("new_message", (data) => {
-      this.handleNewMessage(data.roomId, data.message);
-    });
-    this.socket.on("room_history", async (data) => {
-      const room = this.rooms.find((r) => r.id === data.roomId);
-      if (room) {
-        const hadMembers = room.memberDetails && room.memberDetails.length > 0;
-        room.memberDetails = data.memberDetails;
-        const hadMessages = room.messages.length > 0;
-        room.messages = await Promise.all(data.messages.map((m) => this.processIncomingMessage(data.roomId, m)));
-        if (!hadMessages && data.messages.length > 0 || !hadMembers && data.memberDetails && data.memberDetails.length > 0) {
-          this.notifyRoomUpdate();
-        }
-      }
-    });
-    this.socket.on("member_joined", (data) => {
-      const room = this.rooms.find((r) => r.id === data.roomId);
-      if (room) {
-        if (!room.memberDetails) room.memberDetails = [];
-        if (!room.memberDetails.find((u) => u.id === data.userId)) {
-          room.memberDetails.push({ id: data.userId, username: data.username });
-          this.notifyRoomUpdate();
-        }
-      }
-    });
-    this.socket.on("room_added", (roomData) => {
-      console.log(`room_added event received:`, roomData);
-      if (this.rooms.find((r) => r.id === roomData.id)) {
-        console.log(`Room ${roomData.name} already exists, skipping`);
-        return;
-      }
-      const newRoom = { ...roomData, messages: [], unreadCount: 0 };
-      this.rooms.push(newRoom);
-      console.log(`Added room to local list. Total rooms: ${this.rooms.length}`);
-      this.notifyRoomUpdate();
-      if (this.onRoomAdded) this.onRoomAdded(newRoom);
-    });
-    this.socket.on("room_joined", (roomData) => {
-      if (this.rooms.find((r) => r.id === roomData.id)) return;
-      const newRoom = { ...roomData, messages: [], unreadCount: 0 };
-      this.rooms.push(newRoom);
-      this.notifyRoomUpdate();
-      if (this.onRoomAdded) this.onRoomAdded(newRoom);
-    });
-    this.socket.on("room_removed", (roomId) => {
-      this.rooms = this.rooms.filter((r) => r.id !== roomId);
-      this.notifyRoomUpdate();
-    });
-    this.socket.on("user_kicked", (data) => {
-      if (data.userId === this.userId) {
-        if (this.onError) this.onError(`You were kicked from room`);
-        window.dispatchEvent(new CustomEvent("chat-room-kicked", { detail: data }));
-      }
-    });
-    this.socket.on("user_banned", (data) => {
-      if (data.userId === this.userId) {
-        if (this.onError) this.onError(`You were BANNED from room`);
-        window.dispatchEvent(new CustomEvent("chat-room-kicked", { detail: data }));
-      }
-    });
-    this.socket.on("message_edited", (data) => {
-      const room = this.rooms.find((r) => r.id === data.roomId);
-      if (room) {
-        const msg = room.messages.find((m) => m.id === data.messageId);
-        if (msg) {
-          msg.content = data.content;
-          msg.isEdited = true;
-          msg.editTimestamp = data.editTimestamp;
-          this.notifyRoomUpdate();
-        }
-      }
-    });
-    this.socket.on("message_deleted", (data) => {
-      const room = this.rooms.find((r) => r.id === data.roomId);
-      if (room) {
-        room.messages = room.messages.filter((m) => m.id !== data.messageId);
-        this.notifyRoomUpdate();
-      }
-    });
-    this.socket.on("error", (msg) => {
-      console.error("Socket Error:", msg);
-      if (msg.includes("User not found") || msg.includes("no public key registered")) {
-        console.warn("Server identity lost. Clearing local chat identity.");
-        const storedName = localStorage.getItem("gravity_chat_username");
-        localStorage.removeItem("gravity_chat_id");
-        localStorage.removeItem("gravity_chat_priv");
-        localStorage.removeItem("gravity_chat_pub");
-        if (this.socket) {
-          this.socket.disconnect();
-          this.socket = null;
-        }
-        this.userId = null;
-        this.username = null;
-        this.rooms = [];
-        if (storedName && !storedName.startsWith("!RESET!")) {
-          console.log(`Auto-repairing identity for ${storedName}...`);
-          setTimeout(() => {
-            this.init();
-            setTimeout(() => {
-              this.register(storedName).catch(console.error);
-            }, 500);
-          }, 2e3);
-          return;
-        }
-      }
-      if (this.onError) this.onError(msg);
-    });
-    this.socket.on("search_results", (results) => {
-      window.dispatchEvent(new CustomEvent("chat-search-results", { detail: results }));
-    });
-    this.socket.on("user_online", (userId) => this.handleUserStatusChange(userId, true));
-    this.socket.on("user_offline", (userId) => this.handleUserStatusChange(userId, false));
-  }
-  // --- CRYPTO & AUTH ---
-  // --- CRYPTO & AUTH ---
-  async generateAndSaveIdentity() {
-    const signKeys = await crypto.subtle.generateKey(
-      { name: "ECDSA", namedCurve: "P-256" },
-      true,
-      ["sign", "verify"]
-    );
-    const signPubInfo = await crypto.subtle.exportKey("spki", signKeys.publicKey);
-    const signPrivInfo = await crypto.subtle.exportKey("pkcs8", signKeys.privateKey);
-    const publicKeyHex = this.bufferToHex(new Uint8Array(signPubInfo));
-    const privateKeyHex = this.bufferToHex(new Uint8Array(signPrivInfo));
-    const encKeys = await generateEncryptionKeys();
-    const encPubB64 = await exportKeyToBase64(encKeys.publicKey);
-    const encPrivB64 = await exportKeyToBase64(encKeys.privateKey);
-    localStorage.setItem("gravity_chat_priv", privateKeyHex);
-    localStorage.setItem("gravity_chat_pub", publicKeyHex);
-    localStorage.setItem("gravity_chat_enc_priv", encPrivB64);
-    localStorage.setItem("gravity_chat_enc_pub", encPubB64);
-    if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.sendMessage) {
-      chrome.runtime.sendMessage({
-        type: "CHAT_SYNC_CREDS",
-        data: {
-          privateKey: privateKeyHex,
-          publicKey: publicKeyHex,
-          // We don't necessarily need to sync enc keys to BG unless BG does decryption, 
-          // but good for consistency.
-          encPrivateKey: encPrivB64,
-          encPublicKey: encPubB64
-        }
-      });
-    }
-    return {
-      publicKey: publicKeyHex,
-      privateKey: privateKeyHex,
-      encryptionPublicKey: encPubB64,
-      encryptionPrivateKey: encPrivB64
-    };
-  }
-  async ensureEncryptionKeys() {
-    let encPub = localStorage.getItem("gravity_chat_enc_pub");
-    let encPriv = localStorage.getItem("gravity_chat_enc_priv");
-    if (!encPub || !encPriv) {
-      console.log("Generating missing E2EE Encryption Keys...");
-      const encKeys = await generateEncryptionKeys();
-      encPub = await exportKeyToBase64(encKeys.publicKey);
-      encPriv = await exportKeyToBase64(encKeys.privateKey);
-      localStorage.setItem("gravity_chat_enc_priv", encPriv);
-      localStorage.setItem("gravity_chat_enc_pub", encPub);
-    }
-    return encPub;
-  }
-  async authenticateWithSignature(userId, username) {
-    if (!this.socket) return;
-    const encPub = await this.ensureEncryptionKeys();
-    this.socket.emit("request_challenge", { userId, username, encryptionPublicKey: encPub });
-  }
-  async signChallenge(challenge, privateKeyHex) {
-    const privateKeyBuffer = this.hexToBuffer(privateKeyHex);
-    const privateKey = await crypto.subtle.importKey(
-      "pkcs8",
-      privateKeyBuffer,
-      { name: "ECDSA", namedCurve: "P-256" },
-      false,
-      ["sign"]
-    );
-    const encoder = new TextEncoder();
-    const data = encoder.encode(challenge);
-    const signature = await crypto.subtle.sign(
-      { name: "ECDSA", hash: { name: "SHA-256" } },
-      privateKey,
-      data
-    );
-    return this.bufferToHex(new Uint8Array(signature));
-  }
-  hexToBuffer(hex) {
-    const bytes = new Uint8Array(hex.length / 2);
-    for (let i = 0; i < hex.length; i += 2) {
-      bytes[i / 2] = parseInt(hex.substr(i, 2), 16);
-    }
-    return bytes.buffer;
-  }
-  bufferToHex(buffer) {
-    return Array.from(buffer).map((b) => b.toString(16).padStart(2, "0")).join("");
-  }
-  // Helper to debounce room updates and prevent infinite loops
-  notifyRoomUpdate() {
-    if (this.roomUpdateDebounceTimer) {
-      clearTimeout(this.roomUpdateDebounceTimer);
-    }
-    this.roomUpdateDebounceTimer = setTimeout(() => {
-      if (this.onRoomUpdated) {
-        this.onRoomUpdated([...this.rooms]);
-      }
-    }, 100);
-  }
-  // --- PUBLIC METHODS ---
-  createRoom(name, isPrivate = false) {
-    this.socket?.emit("create_room", { name, isPrivate });
-  }
-  getCurrentUser() {
-    if (this.userId && this.username) return { id: this.userId, username: this.username };
-    return null;
-  }
-  getRooms() {
-    return [...this.rooms];
-  }
-  async register(username) {
-    if (!this.socket) await this.init();
-    const storedUser = this.getStoredUsername();
-    const storedKey = this.getStoredPrivateKey();
-    if (storedUser?.toLowerCase() === username.toLowerCase() && storedKey) {
-      console.log("Local keys found, performing cryptographic login recovery...");
-      await this.ensureEncryptionKeys();
-      if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.sendMessage) {
-        chrome.runtime.sendMessage({
-          type: "CHAT_SYNC_CREDS",
-          data: { username: storedUser, privateKey: storedKey, publicKey: localStorage.getItem("gravity_chat_pub") }
-        });
-      }
-      return this.authenticateWithSignature(null, username);
-    }
-    const keys = await this.generateAndSaveIdentity();
-    if (!username.startsWith("!RESET!")) {
-      localStorage.setItem("gravity_chat_username", username);
-      if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.sendMessage) {
-        chrome.runtime.sendMessage({
-          type: "CHAT_SYNC_CREDS",
-          data: { username, privateKey: keys.privateKey, publicKey: keys.publicKey }
-        });
-      }
-    }
-    this.socket?.emit("register", {
-      username,
-      publicKey: keys.publicKey,
-      encryptionPublicKey: keys.encryptionPublicKey
-    });
-  }
-  getSyncIdentity() {
-    const username = localStorage.getItem("gravity_chat_username");
-    const id = localStorage.getItem("gravity_chat_id");
-    const privateKey = localStorage.getItem("gravity_chat_priv");
-    const publicKey = localStorage.getItem("gravity_chat_pub");
-    if (!username || !id || !privateKey || !publicKey) {
-      return null;
-    }
-    return {
-      username,
-      id,
-      privateKey,
-      publicKey,
-      encryptionPrivateKey: localStorage.getItem("gravity_chat_enc_priv") || void 0,
-      encryptionPublicKey: localStorage.getItem("gravity_chat_enc_pub") || void 0
-    };
-  }
-  restoreSyncIdentity(identity) {
-    if (!identity?.username || !identity?.id || !identity?.privateKey || !identity?.publicKey) {
-      return;
-    }
-    localStorage.setItem("gravity_chat_username", identity.username);
-    localStorage.setItem("gravity_chat_id", identity.id);
-    localStorage.setItem("gravity_chat_priv", identity.privateKey);
-    localStorage.setItem("gravity_chat_pub", identity.publicKey);
-    if (identity.encryptionPrivateKey) {
-      localStorage.setItem("gravity_chat_enc_priv", identity.encryptionPrivateKey);
-    }
-    if (identity.encryptionPublicKey) {
-      localStorage.setItem("gravity_chat_enc_pub", identity.encryptionPublicKey);
-    }
-    this.userId = identity.id;
-    this.username = identity.username;
-    if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.sendMessage) {
-      try {
-        const maybePromise = chrome.runtime.sendMessage({
-          type: "CHAT_SYNC_CREDS",
-          data: {
-            username: identity.username,
-            privateKey: identity.privateKey,
-            publicKey: identity.publicKey,
-            encPrivateKey: identity.encryptionPrivateKey,
-            encPublicKey: identity.encryptionPublicKey
-          }
-        });
-        if (maybePromise && typeof maybePromise.catch === "function") {
-          maybePromise.catch(() => {
-          });
-        }
-      } catch {
-      }
-    }
-  }
-  async sendMessage(roomId, content, isEncrypted = false) {
-    if (!this.socket) return;
-    const privateKeyHex = localStorage.getItem("gravity_chat_priv");
-    if (!privateKeyHex) {
-      if (this.onError) this.onError("Security Error: No identity found. Please re-login.");
-      return;
-    }
-    try {
-      const timestamp = (/* @__PURE__ */ new Date()).toISOString();
-      const messageToSign = content + timestamp;
-      const signature = await this.signChallenge(messageToSign, privateKeyHex);
-      this.socket.emit("send_message", {
-        roomId,
-        content,
-        timestamp,
-        signature,
-        isEncrypted
-      });
-    } catch (err) {
-      console.error("Failed to sign message:", err);
-      if (this.onError) this.onError("Failed to securely sign message.");
-    }
-  }
-  async sendDirectMessage(roomId, content, recipientPublicKeyBase64) {
-    try {
-      const myPrivBase64 = localStorage.getItem("gravity_chat_enc_priv");
-      const myPubBase64 = localStorage.getItem("gravity_chat_enc_pub");
-      if (!myPrivBase64 || !myPubBase64) throw new Error("Encryption keys missing");
-      const myPrivKey = await importKeyFromBase64(myPrivBase64, "private");
-      const myPubKey = await importKeyFromBase64(myPubBase64, "public");
-      const recipientPubKey = await importKeyFromBase64(recipientPublicKeyBase64, "public");
-      const recipientSharedKey = await deriveSharedSecret(myPrivKey, recipientPubKey);
-      const encryptedForRecipient = await encryptMessage(content, recipientSharedKey);
-      const mySharedKey = await deriveSharedSecret(myPrivKey, myPubKey);
-      const encryptedForMe = await encryptMessage(content, mySharedKey);
-      const privateKeyHex = localStorage.getItem("gravity_chat_priv");
-      if (!privateKeyHex) throw new Error("Signing key missing");
-      const timestamp = (/* @__PURE__ */ new Date()).toISOString();
-      const messageToSign = encryptedForRecipient + timestamp;
-      const signature = await this.signChallenge(messageToSign, privateKeyHex);
-      this.socket?.emit("send_message", {
-        roomId,
-        content: encryptedForRecipient,
-        contentForSender: encryptedForMe,
-        // NEW: encrypted version for sender
-        timestamp,
-        signature,
-        isEncrypted: true
-      });
-    } catch (e) {
-      console.error("E2EE Failed:", e);
-      if (this.onError) this.onError("Encryption failed: " + e.message);
-    }
-  }
-  async editMessage(roomId, messageId, newContent) {
-    if (!this.socket) return;
-    const privateKeyHex = localStorage.getItem("gravity_chat_priv");
-    if (!privateKeyHex) return;
-    try {
-      const timestamp = (/* @__PURE__ */ new Date()).toISOString();
-      const messageToSign = newContent + timestamp;
-      const signature = await this.signChallenge(messageToSign, privateKeyHex);
-      this.socket.emit("edit_message", {
-        roomId,
-        messageId,
-        content: newContent,
-        timestamp,
-        signature
-      });
-    } catch (err) {
-      console.error("Failed to sign edit:", err);
-    }
-  }
-  deleteMessage(roomId, messageId) {
-    this.socket?.emit("delete_message", { roomId, messageId });
-  }
-  joinRoom(roomId) {
-    this.socket?.emit("join_room", roomId);
-  }
-  createDM(targetId) {
-    this.socket?.emit("create_dm", targetId);
-  }
-  searchUsers(query) {
-    this.socket?.emit("search_users", query);
-  }
-  inviteUser(roomId, user) {
-    this.socket?.emit("invite_user", { roomId, targetUsername: user });
-  }
-  closeRoom(roomId) {
-    this.socket?.emit("close_room", roomId);
-  }
-  kickUser(roomId, userId) {
-    this.socket?.emit("kick_user", { roomId, targetUserId: userId });
-  }
-  banUser(roomId, userId) {
-    this.socket?.emit("ban_user", { roomId, targetUserId: userId });
-  }
-  muteUser(roomId, userId) {
-    this.socket?.emit("mute_user", { roomId, targetUserId: userId });
-  }
-  unmuteUser(roomId, userId) {
-    this.socket?.emit("unmute_user", { roomId, targetUserId: userId });
-  }
-  async findUserByUsername(username, timeoutMs = 8e3) {
-    if (!this.socket?.connected) {
-      await this.init();
-    }
-    const normalized = username.trim().replace(/^@/, "").toLowerCase();
-    if (!normalized || !this.socket) return null;
-    return new Promise((resolve, reject) => {
-      const timeoutId = window.setTimeout(() => {
-        this.socket?.off("search_results", handleResults);
-        reject(new Error(`Chat lookup timed out for @${normalized}`));
-      }, timeoutMs);
-      const handleResults = (results) => {
-        const match = (results || []).find((entry) => entry.username?.toLowerCase() === normalized) || null;
-        clearTimeout(timeoutId);
-        this.socket?.off("search_results", handleResults);
-        resolve(match);
-      };
-      this.socket?.on("search_results", handleResults);
-      this.socket?.emit("search_users", normalized);
-    });
-  }
-  async ensureDirectRoomByUsername(username, timeoutMs = 8e3) {
-    if (!this.socket?.connected) {
-      await this.init();
-    }
-    const normalized = username.trim().replace(/^@/, "").toLowerCase();
-    if (!normalized || !this.socket) throw new Error("Invalid DM target");
-    const existingRoom = this.rooms.find(
-      (room) => room.type === "dm" && (room.memberDetails?.some((member) => member.username?.toLowerCase() === normalized) || room.name?.toLowerCase().includes(normalized))
-    );
-    const targetUser = await this.findUserByUsername(normalized, timeoutMs);
-    if (!targetUser) throw new Error(`Chat user @${normalized} not found`);
-    if (existingRoom) {
-      if (!existingRoom.memberDetails?.length) {
-        this.joinRoom(existingRoom.id);
-      }
-      return { room: existingRoom, user: targetUser };
-    }
-    this.createDM(targetUser.id);
-    const startedAt = Date.now();
-    while (Date.now() - startedAt < timeoutMs) {
-      const room = this.rooms.find(
-        (entry) => entry.type === "dm" && (entry.memberDetails?.some((member) => member.id === targetUser.id || member.username?.toLowerCase() === normalized) || entry.name?.toLowerCase().includes(normalized))
-      );
-      if (room) {
-        if (!room.memberDetails?.length) {
-          this.joinRoom(room.id);
-        }
-        return { room, user: targetUser };
-      }
-      await new Promise((resolve) => window.setTimeout(resolve, 250));
-    }
-    throw new Error(`DM room with @${normalized} not available yet`);
-  }
-  async sendDirectMessageToUsername(username, content) {
-    const { room, user } = await this.ensureDirectRoomByUsername(username);
-    if (!user.encryptionPublicKey) {
-      throw new Error(`Chat user @${user.username} has no encryption key`);
-    }
-    await this.sendDirectMessage(room.id, content, user.encryptionPublicKey);
-    return { roomId: room.id, userId: user.id };
-  }
-  logout() {
-    localStorage.removeItem("gravity_chat_id");
-    localStorage.removeItem("gravity_chat_username");
-    localStorage.removeItem("gravity_chat_priv");
-    localStorage.removeItem("gravity_chat_pub");
-    this.userId = null;
-    this.username = null;
-    this.rooms = [];
-    this.socket?.disconnect();
-    this.socket = null;
-    if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.sendMessage) {
-      chrome.runtime.sendMessage({ type: "CHAT_LOGOUT" });
-    }
-  }
-  async handleNewMessage(roomId, message) {
-    console.log("[ChatService] New message received:", {
-      roomId,
-      messageId: message.id,
-      isEncrypted: message.isEncrypted,
-      content: message.content?.substring(0, 50) + "..."
-    });
-    const processedMsg = await this.processIncomingMessage(roomId, message);
-    const room = this.rooms.find((r) => r.id === roomId);
-    if (room) {
-      if (room.messages.find((m) => m.id === processedMsg.id)) return;
-      room.messages.push(processedMsg);
-      this.messageListeners.forEach((listener) => listener(roomId, processedMsg));
-      this.notifyRoomUpdate();
-      if (processedMsg.senderId !== this.userId) {
-        window.dispatchEvent(new CustomEvent("chat-unread", { detail: { roomId } }));
-        const badge = document.getElementById("chat-badge");
-        if (badge) badge.classList.remove("hidden");
-      }
-    }
-  }
-  async processIncomingMessage(roomId, message) {
-    const looksEncrypted = message.content && message.content.length > 20 && /^[A-Za-z0-9+/]+=*$/.test(message.content) && !message.content.includes(" ");
-    const room = this.rooms.find((r) => r.id === roomId);
-    const isEncrypted = message.isEncrypted || looksEncrypted && room?.type === "dm";
-    if (!isEncrypted) return message;
-    try {
-      if (message.senderId === this.userId) {
-        const myPrivBase642 = localStorage.getItem("gravity_chat_enc_priv");
-        const myPubBase64 = localStorage.getItem("gravity_chat_enc_pub");
-        if (!myPrivBase642 || !myPubBase64) {
-          return { ...message, content: "(Encrypted Message - keys missing)" };
-        }
-        const encryptedContent = message.contentForSender || message.content;
-        try {
-          const myPrivKey2 = await importKeyFromBase64(myPrivBase642, "private");
-          const myPubKey = await importKeyFromBase64(myPubBase64, "public");
-          const mySharedKey = await deriveSharedSecret(myPrivKey2, myPubKey);
-          const decrypted2 = await decryptMessage(encryptedContent, mySharedKey);
-          console.log("[ChatService] Successfully decrypted own message");
-          return { ...message, content: decrypted2 };
-        } catch (e) {
-          console.error("[ChatService] Failed to decrypt own message:", e);
-          return { ...message, content: "(Encrypted Message sent by you)" };
-        }
-      }
-      const room2 = this.rooms.find((r) => r.id === roomId);
-      const sender = room2?.memberDetails?.find((u) => u.id === message.senderId);
-      console.log("[ChatService] Decrypting message:", {
-        roomId,
-        roomType: room2?.type,
-        senderId: message.senderId,
-        myId: this.userId,
-        hasSender: !!sender,
-        hasEncryptionKey: !!sender?.encryptionPublicKey,
-        memberDetails: room2?.memberDetails?.map((m) => ({ id: m.id, username: m.username, hasKey: !!m.encryptionPublicKey }))
-      });
-      if (!sender?.encryptionPublicKey) {
-        console.warn("[ChatService] Missing encryption key for sender:", message.senderId);
-        return { ...message, content: `Encrypted Message (Key not found for ${message.senderName})` };
-      }
-      const myPrivBase64 = localStorage.getItem("gravity_chat_enc_priv");
-      if (!myPrivBase64) {
-        console.error("[ChatService] Missing my private encryption key");
-        return { ...message, content: "Encrypted Message (You lack keys)" };
-      }
-      const myPrivKey = await importKeyFromBase64(myPrivBase64, "private");
-      const senderPubKey = await importKeyFromBase64(sender.encryptionPublicKey, "public");
-      const sharedKey = await deriveSharedSecret(myPrivKey, senderPubKey);
-      const decrypted = await decryptMessage(message.content, sharedKey);
-      console.log("[ChatService] Successfully decrypted message");
-      return { ...message, content: decrypted };
-    } catch (e) {
-      console.error("[ChatService] Decryption error:", e);
-      return { ...message, content: "Decryption Failed" };
-    }
-  }
-  getStoredPrivateKey() {
-    return localStorage.getItem("gravity_chat_priv");
-  }
-  getStoredUsername() {
-    return localStorage.getItem("gravity_chat_username");
-  }
-  handleUserStatusChange(userId, isOnline) {
-    let updated = false;
-    this.rooms.forEach((room) => {
-      const member = room.memberDetails?.find((m) => m.id === userId);
-      if (member) {
-        member.isOnline = isOnline;
-        updated = true;
-      }
-    });
-    if (updated && this.onRoomUpdated) this.onRoomUpdated([...this.rooms]);
-  }
-}
-const chatService = new ChatService();
-
-const authenticateWithGoogle = async () => {
-  return new Promise((resolve) => {
-    setTimeout(() => {
-      resolve({ id: "google_user_123", email: "user@example.com" });
-    }, 1e3);
-  });
-};
-const authenticateWithDevice = async () => {
-  return new Promise((resolve) => {
-    setTimeout(() => {
-      resolve({ id: "device_user_123" });
-    }, 1e3);
-  });
-};
-const isBiometricsAvailable = async () => {
-  if (!window.PublicKeyCredential) return false;
-  try {
-    const available = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
-    return available;
-  } catch (e) {
-    console.warn("Biometric check failed or not supported in this context", e);
-    return false;
-  }
-};
-const registerBiometrics = async () => {
-  try {
-    const challenge = new Uint8Array(32);
-    window.crypto.getRandomValues(challenge);
-    const host = window.location.hostname || "";
-    const isValidDomain = host.includes(".") && host.length < 40;
-    const publicKeyCredentialCreationOptions = {
-      challenge,
-      rp: {
-        name: "Gravity Wallet",
-        id: isValidDomain ? host : void 0
-      },
-      user: {
-        id: window.crypto.getRandomValues(new Uint8Array(16)),
-        name: "gravity_user_" + Math.floor(Math.random() * 1e4),
-        displayName: "Gravity Wallet Owner"
-      },
-      pubKeyCredParams: [
-        { alg: -7, type: "public-key" },
-        // ES256
-        { alg: -257, type: "public-key" },
-        // RS256
-        { alg: -8, type: "public-key" }
-        // Ed25519
-      ],
-      authenticatorSelection: {
-        userVerification: "required",
-        residentKey: "preferred"
-      },
-      timeout: 12e4,
-      attestation: "none"
-    };
-    const credential = await navigator.credentials.create({
-      publicKey: publicKeyCredentialCreationOptions
-    });
-    return !!credential;
-  } catch (error) {
-    console.error("Biometric registration failed:", error);
-    return false;
-  }
-};
 
 var otplib = {};
 
@@ -6017,10 +5309,8 @@ const translations = {
     "pair.receive_error": "Unable to receive data",
     "pair.accounts_label": "Accounts",
     "pair.settings_label": "Settings",
-    "pair.chat_identity_label": "Chat identity",
     "pair.included": "Included",
     "pair.basic_only": "Basic only",
-    "pair.not_found": "Not found",
     "pair.pair_devices": "Pair Devices",
     "pair.waiting_handshake": "Waiting for secure handshake...",
     "pair.approve_and_send": "Approve and Send",
@@ -6230,37 +5520,6 @@ const translations = {
     "lock.error_init_pin_failed": "Failed to initialize PIN wallet.",
     "lock.error_decryption_corrupt": "Decryption failed (Corrupt Vault?)",
     "lock.error_incorrect_pin": "Incorrect PIN",
-    // Chat
-    "chat.title": "Gravity Messenger",
-    "chat.status_connected": "Online",
-    "chat.status_connecting": "Connecting...",
-    "chat.status_disconnected": "Offline",
-    "chat.placeholder_username": "Choose a username...",
-    "chat.btn_join": "Join Chat",
-    "chat.btn_logout": "Logout",
-    "chat.rooms": "Rooms",
-    "chat.search": "Search users...",
-    "chat.no_rooms": "No rooms found",
-    "chat.lobby": "Global Lobby",
-    "chat.create_room": "Create Room",
-    "chat.room_name": "Room Name",
-    "chat.private": "Private Room",
-    "chat.btn_create": "Create",
-    "chat.invite_user": "Invite User",
-    "chat.invited_to": "You were invited to {room}",
-    "chat.message_placeholder": "Type a message...",
-    "chat.clear_identity": "Clear Stalled Identity",
-    "chat.room_participants": "Participants",
-    "chat.no_messages": "No messages yet. Say hello!",
-    "chat.invite_placeholder": "Username to invite...",
-    "chat.btn_invite": "Invite",
-    "chat.confirm_delete": "Delete room?",
-    "chat.confirm_kick": "Kick user?",
-    "chat.confirm_ban": "Ban user?",
-    "chat.btn_confirm": "Confirm",
-    "chat.btn_cancel": "Cancel",
-    "chat.error_reg_failed": "Registration failed",
-    "chat.owner_label": "Owner",
     // Manage Account
     "manage.title": "Manage Account",
     "manage.subtitle": "@{name} • {chain}",
@@ -6413,10 +5672,6 @@ const translations = {
     "help.rc_point": "Delegate Resource Credits (Hive only) to help new users transacting.",
     "help.security_title": "Security First",
     "help.security_desc": "Transactions are signed locally. Your keys never leave your device unencrypted.",
-    "help.chat_title": "Gravity Live Chat",
-    "help.chat_desc": "Real-time messaging with custom rooms and DMs.",
-    "help.chat_warning": "This chat uses a unique ID separate from your blockchain wallets.",
-    "help.chat_cost": "Free & Instant (Off-chain)",
     // Help Buttons
     "help.btn_home": "Return to the main screen to select a network.",
     "help.btn_wallet": "Access your accounts, balances, and actions.",
@@ -6436,7 +5691,6 @@ const translations = {
     "help.btn_rc": "Delegate Resource Credits to help others transact (Hive only).",
     "help.section_actions": "Account Actions",
     "help.section_navigation": "Main Navigation",
-    "help.chat_memo_required": "Direct Messages (DMs) are End-to-End Encrypted. Public rooms are not encrypted.",
     "help.2fa_title": "Two-Factor Authentication",
     "help.2fa_multi_app_question": "Can I use multiple apps? (Aegis + Google Auth)",
     "help.2fa_multi_app_answer": "Yes! You can have the same code generated on multiple devices or apps simultaneously. To do this:",
@@ -6629,10 +5883,8 @@ const translations = {
     "pair.receive_error": "No se pudieron recibir los datos",
     "pair.accounts_label": "Cuentas",
     "pair.settings_label": "Ajustes",
-    "pair.chat_identity_label": "Identidad de chat",
     "pair.included": "Incluido",
     "pair.basic_only": "Sólo básico",
-    "pair.not_found": "No encontrado",
     "pair.pair_devices": "Emparejar Equipos",
     "pair.waiting_handshake": "Esperando handshake seguro...",
     "pair.approve_and_send": "Aprobar y Enviar",
@@ -6842,37 +6094,6 @@ const translations = {
     "lock.error_init_pin_failed": "Error al inicializar la billetera con PIN.",
     "lock.error_decryption_corrupt": "Error de desencriptación (¿Bóveda corrupta?)",
     "lock.error_incorrect_pin": "PIN Incorrecto",
-    // Chat
-    "chat.title": "Mensajería Gravity",
-    "chat.status_connected": "En línea",
-    "chat.status_connecting": "Conectando...",
-    "chat.status_disconnected": "Desconectado",
-    "chat.placeholder_username": "Elige un nombre...",
-    "chat.btn_join": "Entrar al Chat",
-    "chat.btn_logout": "Cerrar Sesión",
-    "chat.rooms": "Salas",
-    "chat.search": "Buscar usuarios...",
-    "chat.no_rooms": "No hay salas",
-    "chat.lobby": "Lobby Global",
-    "chat.create_room": "Crear Sala",
-    "chat.room_name": "Nombre de Sala",
-    "chat.private": "Sala Privada",
-    "chat.btn_create": "Crear",
-    "chat.invite_user": "Invitar Usuario",
-    "chat.invited_to": "Fuiste invitado a {room}",
-    "chat.message_placeholder": "Escribe un mensaje...",
-    "chat.clear_identity": "Limpiar Identidad Bloqueada",
-    "chat.room_participants": "Participantes",
-    "chat.no_messages": "Sin mensajes aún. ¡Di hola!",
-    "chat.invite_placeholder": "Usuario a invitar...",
-    "chat.btn_invite": "Invitar",
-    "chat.confirm_delete": "¿Eliminar sala?",
-    "chat.confirm_kick": "¿Expulsar usuario?",
-    "chat.confirm_ban": "¿Banear usuario?",
-    "chat.btn_confirm": "Confirmar",
-    "chat.btn_cancel": "Cancelar",
-    "chat.error_reg_failed": "Registro fallido",
-    "chat.owner_label": "Propietario",
     // Manage Account
     "manage.title": "Gestionar Cuenta",
     "manage.subtitle": "@{name} • {chain}",
@@ -7025,10 +6246,6 @@ const translations = {
     "help.rc_point": "Delegue Créditos de Recursos (solo Hive) para ayudar a otros usuarios.",
     "help.security_title": "Seguridad ante todo",
     "help.security_desc": "Las transacciones se firman localmente. Sus llaves nunca salen de su dispositivo sin cifrar.",
-    "help.chat_title": "Gravity Live Chat",
-    "help.chat_desc": "Mensajería en tiempo real con salas personalizadas y mensajes directos.",
-    "help.chat_warning": "Este chat usa un ID único separado de tus billeteras blockchain.",
-    "help.chat_cost": "Gratis e Instantáneo (Fuera de cadena)",
     // Help Buttons
     "help.btn_home": "Volver a la pantalla principal para seleccionar red.",
     "help.btn_wallet": "Acceder a sus cuentas, saldos y acciones.",
@@ -7072,7 +6289,6 @@ const translations = {
     "mobile.operation_powerup": "Power Up",
     "mobile.operation_powerdown": "Power Down",
     "help.section_navigation": "Navegación Principal",
-    "help.chat_memo_required": "Los Mensajes Directos (DMs) están Encriptados de Extremo a Extremo. Las salas públicas no están encriptadas.",
     "help.2fa_title": "Autenticación de Dos Factores",
     "help.2fa_multi_app_question": "¿Puedo usar múltiples apps? (Aegis + Google Auth)",
     "help.2fa_multi_app_answer": "¡Sí! Puedes tener el mismo código generado en múltiples dispositivos o apps simultáneamente. Para hacer esto:",
@@ -7253,10 +6469,8 @@ const translations = {
     "pair.receive_error": "Impossible de recevoir les données",
     "pair.accounts_label": "Comptes",
     "pair.settings_label": "Paramètres",
-    "pair.chat_identity_label": "Identité de chat",
     "pair.included": "Inclus",
     "pair.basic_only": "Basique seulement",
-    "pair.not_found": "Introuvable",
     "pair.pair_devices": "Associer les Appareils",
     "pair.waiting_handshake": "En attente du handshake sécurisé...",
     "pair.approve_and_send": "Approuver et Envoyer",
@@ -7473,10 +6687,6 @@ const translations = {
     "help.bulk_point": "Utilisez le Transfert Massif pour les distributions.",
     "help.security_title": "Sécurité d'abord",
     "help.security_desc": "Les transactions sont signées localement. Vos clés restent chiffrées sur votre appareil.",
-    "help.chat_title": "Gravity Chat en Direct",
-    "help.chat_desc": "Messagerie en temps réel avec salons et MP.",
-    "help.chat_warning": "Ce chat utilise un ID unique séparé de vos portefeuilles.",
-    "help.chat_cost": "Gratuit & Instantané (Hors-chaîne)",
     // Help Buttons
     "help.btn_home": "Retourner à l'écran principal pour choisir un réseau.",
     "help.btn_wallet": "Accéder à vos comptes, soldes et actions.",
@@ -7505,7 +6715,6 @@ const translations = {
     "help.rc_point": "Déléguez des Crédits de Ressources (Hive uniquement) pour aider les nouveaux utilisateurs.",
     "help.section_actions": "Actions du Compte",
     "help.section_navigation": "Navigation Principale",
-    "help.chat_memo_required": "Les Messages Directs (DMs) sont Chiffrés de Bout en Bout. Les salons publics ne sont pas chiffrés.",
     "help.2fa_title": "Authentification à Deux Facteurs",
     "help.2fa_multi_app_question": "Puis-je utiliser plusieurs apps ? (Aegis + Google Auth)",
     "help.2fa_multi_app_answer": "Oui ! Vous pouvez avoir le même code généré sur plusieurs appareils ou apps simultanément. Pour ce faire :",
@@ -7540,39 +6749,7 @@ const translations = {
     "lock.error_init_pin_failed": "Échec de l'initialisation du portefeuille PIN.",
     "lock.error_decryption_corrupt": "Échec du déchiffrement (Coffre corrompu ?).",
     "lock.error_incorrect_pin": "PIN Incorrect",
-    // Chat
-    "chat.title": "Gravity Messenger",
-    "chat.status_connected": "En ligne",
-    "chat.status_connecting": "Connexion...",
-    "chat.status_disconnected": "Hors ligne",
-    "chat.placeholder_username": "Choisir un nom d'utilisateur...",
-    "chat.btn_join": "Rejoindre le Chat",
-    "chat.btn_logout": "Déconnexion",
-    "chat.rooms": "Salons",
-    "chat.search": "Rechercher utilisateurs...",
-    "chat.no_rooms": "Aucun salon trouvé",
-    "chat.lobby": "Lobby Global",
-    "chat.create_room": "Créer un Salon",
-    "chat.room_name": "Nom du Salon",
-    "chat.private": "Salon Privé",
-    "chat.btn_create": "Créer",
-    "chat.invite_user": "Inviter Utilisateur",
-    "chat.invited_to": "Vous avez été invité à {room}",
-    "chat.message_placeholder": "Tapez un message...",
-    "chat.clear_identity": "Effacer Identité Bloquée",
-    "chat.room_participants": "Participants",
-    "chat.no_messages": "Pas encore de messages. Dites bonjour !",
-    "chat.invite_placeholder": "Nom d'utilisateur à inviter...",
-    "chat.btn_invite": "Inviter",
-    "chat.confirm_delete": "Supprimer le salon ?",
-    "chat.confirm_kick": "Expulser l'utilisateur ?",
-    "chat.confirm_ban": "Bannir l'utilisateur ?",
-    "chat.btn_confirm": "Confirmer",
-    "chat.btn_cancel": "Annuler",
-    "chat.error_reg_failed": "Échec de l'inscription",
-    "chat.owner_label": "Propriétaire",
     // Sidebar additions
-    "sidebar.messenger": "Messagerie",
     "sidebar.help": "Aide",
     // Power Operations
     "power.powerup_title": "Power Up",
@@ -7745,10 +6922,8 @@ const translations = {
     "pair.receive_error": "Daten konnten nicht empfangen werden",
     "pair.accounts_label": "Konten",
     "pair.settings_label": "Einstellungen",
-    "pair.chat_identity_label": "Chat-Identität",
     "pair.included": "Enthalten",
     "pair.basic_only": "Nur Basis",
-    "pair.not_found": "Nicht gefunden",
     "pair.pair_devices": "Geräte Koppeln",
     "pair.waiting_handshake": "Warte auf sicheren Handshake...",
     "pair.approve_and_send": "Bestätigen und Senden",
@@ -7965,10 +7140,6 @@ const translations = {
     "help.bulk_point": "Verwenden Sie Massenüberweisung für Verteilungen.",
     "help.security_title": "Sicherheit zuerst",
     "help.security_desc": "Transaktionen werden lokal signiert. Ihre Schlüssel verlassen Ihr Gerät nie unverschlüsselt.",
-    "help.chat_title": "Gravity Live Chat",
-    "help.chat_desc": "Echtzeit-Nachrichten mit Räumen und DMs.",
-    "help.chat_warning": "Dieser Chat verwendet eine eindeutige ID, getrennt von Ihren Wallets.",
-    "help.chat_cost": "Kostenlos & Sofort (Off-chain)",
     // Help Buttons
     "help.btn_home": "Zurück zum Hauptbildschirm, um ein Netzwerk auszuwählen.",
     "help.btn_wallet": "Zugriff auf Ihre Konten, Guthaben und Aktionen.",
@@ -7997,7 +7168,6 @@ const translations = {
     "help.rc_point": "Resource Credits delegieren (nur Hive), um neuen Benutzern zu helfen.",
     "help.section_actions": "Kontoaktionen",
     "help.section_navigation": "Hauptnavigation",
-    "help.chat_memo_required": "Direktnachrichten (DMs) sind Ende-zu-Ende-Verschlüsselt. Öffentliche Räume sind nicht verschlüsselt.",
     "help.2fa_title": "Zwei-Faktor-Authentifizierung",
     "help.2fa_multi_app_question": "Kann ich mehrere Apps verwenden? (Aegis + Google Auth)",
     "help.2fa_multi_app_answer": "Ja! Sie können denselben Code auf mehreren Geräten oder Apps gleichzeitig generieren lassen. Dazu:",
@@ -8032,39 +7202,7 @@ const translations = {
     "lock.error_init_pin_failed": "Fehler beim Initialisieren des PIN-Wallets.",
     "lock.error_decryption_corrupt": "Entschlüsselung fehlgeschlagen (Beschädigter Tresor?).",
     "lock.error_incorrect_pin": "Falsche PIN",
-    // Chat
-    "chat.title": "Gravity Messenger",
-    "chat.status_connected": "Online",
-    "chat.status_connecting": "Verbinde...",
-    "chat.status_disconnected": "Offline",
-    "chat.placeholder_username": "Benutzernamen wählen...",
-    "chat.btn_join": "Chat beitreten",
-    "chat.btn_logout": "Abmelden",
-    "chat.rooms": "Räume",
-    "chat.search": "Benutzer suchen...",
-    "chat.no_rooms": "Keine Räume gefunden",
-    "chat.lobby": "Globale Lobby",
-    "chat.create_room": "Raum erstellen",
-    "chat.room_name": "Raumname",
-    "chat.private": "Privater Raum",
-    "chat.btn_create": "Erstellen",
-    "chat.invite_user": "Benutzer einladen",
-    "chat.invited_to": "Sie wurden zu {room} eingeladen",
-    "chat.message_placeholder": "Nachricht eingeben...",
-    "chat.clear_identity": "Blockierte Identität löschen",
-    "chat.room_participants": "Teilnehmer",
-    "chat.no_messages": "Noch keine Nachrichten. Sagen Sie Hallo!",
-    "chat.invite_placeholder": "Benutzername zum Einladen...",
-    "chat.btn_invite": "Einladen",
-    "chat.confirm_delete": "Raum löschen?",
-    "chat.confirm_kick": "Benutzer entfernen?",
-    "chat.confirm_ban": "Benutzer bannen?",
-    "chat.btn_confirm": "Bestätigen",
-    "chat.btn_cancel": "Abbrechen",
-    "chat.error_reg_failed": "Registrierung fehlgeschlagen",
-    "chat.owner_label": "Besitzer",
     // Sidebar additions
-    "sidebar.messenger": "Messenger",
     "sidebar.help": "Hilfe",
     // Power Operations
     "power.powerup_title": "Power Up",
@@ -8237,10 +7375,8 @@ const translations = {
     "pair.receive_error": "Impossibile ricevere i dati",
     "pair.accounts_label": "Account",
     "pair.settings_label": "Impostazioni",
-    "pair.chat_identity_label": "Identità chat",
     "pair.included": "Incluso",
     "pair.basic_only": "Solo base",
-    "pair.not_found": "Non trovato",
     "pair.pair_devices": "Abbina Dispositivi",
     "pair.waiting_handshake": "In attesa dell'handshake sicuro...",
     "pair.approve_and_send": "Approva e Invia",
@@ -8457,10 +7593,6 @@ const translations = {
     "help.bulk_point": "Usa Trasferimento Multiplo per distribuzioni di massa.",
     "help.security_title": "Sicurezza prima di tutto",
     "help.security_desc": "Le transazioni vengono firmate localmente. Le tue chiavi non lasciano mai il dispositivo non crittografate.",
-    "help.chat_title": "Gravity Chat Live",
-    "help.chat_desc": "Messaggistica in tempo reale con stanze e DM.",
-    "help.chat_warning": "Questa chat usa un ID univoco separato dai tuoi wallet.",
-    "help.chat_cost": "Gratis e Istantaneo (Off-chain)",
     // Help Buttons
     "help.btn_home": "Torna alla schermata principale per selezionare una rete.",
     "help.btn_wallet": "Accedi ai tuoi account, saldi e azioni.",
@@ -8489,7 +7621,6 @@ const translations = {
     "help.rc_point": "Delega Resource Credits (solo Hive) per aiutare i nuovi utenti.",
     "help.section_actions": "Azioni Account",
     "help.section_navigation": "Navigazione Principale",
-    "help.chat_memo_required": "I Messaggi Diretti (DM) sono Crittografati End-to-End. Le stanze pubbliche non sono crittografate.",
     "help.2fa_title": "Autenticazione a Due Fattori",
     "help.2fa_multi_app_question": "Posso usare più app? (Aegis + Google Auth)",
     "help.2fa_multi_app_answer": "Sì! Puoi avere lo stesso codice generato su più dispositivi o app contemporaneamente. Per farlo:",
@@ -8524,39 +7655,7 @@ const translations = {
     "lock.error_init_pin_failed": "Inizializzazione wallet PIN fallita.",
     "lock.error_decryption_corrupt": "Decrittografia fallita (Vault corrotto?).",
     "lock.error_incorrect_pin": "PIN Errato",
-    // Chat
-    "chat.title": "Gravity Messenger",
-    "chat.status_connected": "Online",
-    "chat.status_connecting": "Connessione...",
-    "chat.status_disconnected": "Offline",
-    "chat.placeholder_username": "Scegli un nome utente...",
-    "chat.btn_join": "Unisciti alla Chat",
-    "chat.btn_logout": "Disconnetti",
-    "chat.rooms": "Stanze",
-    "chat.search": "Cerca utenti...",
-    "chat.no_rooms": "Nessuna stanza trovata",
-    "chat.lobby": "Lobby Globale",
-    "chat.create_room": "Crea Stanza",
-    "chat.room_name": "Nome Stanza",
-    "chat.private": "Stanza Privata",
-    "chat.btn_create": "Crea",
-    "chat.invite_user": "Invita Utente",
-    "chat.invited_to": "Sei stato invitato a {room}",
-    "chat.message_placeholder": "Scrivi un messaggio...",
-    "chat.clear_identity": "Cancella Identità Bloccata",
-    "chat.room_participants": "Partecipanti",
-    "chat.no_messages": "Nessun messaggio ancora. Dì ciao!",
-    "chat.invite_placeholder": "Nome utente da invitare...",
-    "chat.btn_invite": "Invita",
-    "chat.confirm_delete": "Eliminare stanza?",
-    "chat.confirm_kick": "Espellere utente?",
-    "chat.confirm_ban": "Bannare utente?",
-    "chat.btn_confirm": "Conferma",
-    "chat.btn_cancel": "Annulla",
-    "chat.error_reg_failed": "Registrazione fallita",
-    "chat.owner_label": "Proprietario",
     // Sidebar additions
-    "sidebar.messenger": "Messenger",
     "sidebar.help": "Aiuto",
     // Power Operations
     "power.powerup_title": "Power Up",
@@ -9228,15 +8327,6 @@ const Sidebar = ({
       /* @__PURE__ */ jsxRuntimeExports.jsx(
         NavIcon,
         {
-          active: currentView === ViewState.CHAT,
-          onClick: () => onChangeView(ViewState.CHAT),
-          icon: /* @__PURE__ */ jsxRuntimeExports.jsx("svg", { className: "w-6 h-6", fill: "none", stroke: "currentColor", viewBox: "0 0 24 24", children: /* @__PURE__ */ jsxRuntimeExports.jsx("path", { strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: 2, d: "M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" }) }),
-          label: t("sidebar.messenger") || "Messenger"
-        }
-      ),
-      /* @__PURE__ */ jsxRuntimeExports.jsx(
-        NavIcon,
-        {
           active: false,
           onClick: () => {
             const event = new CustomEvent("open-pair");
@@ -9554,7 +8644,4038 @@ const BiometricSetupModal = ({ accounts, setWalletState, onClose, onComplete }) 
   ] }) });
 };
 
-const BRIDGE_SERVER_URL = "https://chat.gravitywallet.drakernoise.com";
+const PACKET_TYPES = Object.create(null); // no Map = no polyfill
+PACKET_TYPES["open"] = "0";
+PACKET_TYPES["close"] = "1";
+PACKET_TYPES["ping"] = "2";
+PACKET_TYPES["pong"] = "3";
+PACKET_TYPES["message"] = "4";
+PACKET_TYPES["upgrade"] = "5";
+PACKET_TYPES["noop"] = "6";
+const PACKET_TYPES_REVERSE = Object.create(null);
+Object.keys(PACKET_TYPES).forEach((key) => {
+    PACKET_TYPES_REVERSE[PACKET_TYPES[key]] = key;
+});
+const ERROR_PACKET = { type: "error", data: "parser error" };
+
+const withNativeBlob$1 = typeof Blob === "function" ||
+    (typeof Blob !== "undefined" &&
+        Object.prototype.toString.call(Blob) === "[object BlobConstructor]");
+const withNativeArrayBuffer$2 = typeof ArrayBuffer === "function";
+// ArrayBuffer.isView method is not defined in IE10
+const isView$1 = (obj) => {
+    return typeof ArrayBuffer.isView === "function"
+        ? ArrayBuffer.isView(obj)
+        : obj && obj.buffer instanceof ArrayBuffer;
+};
+const encodePacket = ({ type, data }, supportsBinary, callback) => {
+    if (withNativeBlob$1 && data instanceof Blob) {
+        if (supportsBinary) {
+            return callback(data);
+        }
+        else {
+            return encodeBlobAsBase64(data, callback);
+        }
+    }
+    else if (withNativeArrayBuffer$2 &&
+        (data instanceof ArrayBuffer || isView$1(data))) {
+        if (supportsBinary) {
+            return callback(data);
+        }
+        else {
+            return encodeBlobAsBase64(new Blob([data]), callback);
+        }
+    }
+    // plain string
+    return callback(PACKET_TYPES[type] + (data || ""));
+};
+const encodeBlobAsBase64 = (data, callback) => {
+    const fileReader = new FileReader();
+    fileReader.onload = function () {
+        const content = fileReader.result.split(",")[1];
+        callback("b" + (content || ""));
+    };
+    return fileReader.readAsDataURL(data);
+};
+function toArray(data) {
+    if (data instanceof Uint8Array) {
+        return data;
+    }
+    else if (data instanceof ArrayBuffer) {
+        return new Uint8Array(data);
+    }
+    else {
+        return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+    }
+}
+let TEXT_ENCODER;
+function encodePacketToBinary(packet, callback) {
+    if (withNativeBlob$1 && packet.data instanceof Blob) {
+        return packet.data.arrayBuffer().then(toArray).then(callback);
+    }
+    else if (withNativeArrayBuffer$2 &&
+        (packet.data instanceof ArrayBuffer || isView$1(packet.data))) {
+        return callback(toArray(packet.data));
+    }
+    encodePacket(packet, false, (encoded) => {
+        if (!TEXT_ENCODER) {
+            TEXT_ENCODER = new TextEncoder();
+        }
+        callback(TEXT_ENCODER.encode(encoded));
+    });
+}
+
+// imported from https://github.com/socketio/base64-arraybuffer
+const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+// Use a lookup table to find the index.
+const lookup$1 = typeof Uint8Array === 'undefined' ? [] : new Uint8Array(256);
+for (let i = 0; i < chars.length; i++) {
+    lookup$1[chars.charCodeAt(i)] = i;
+}
+const decode$1 = (base64) => {
+    let bufferLength = base64.length * 0.75, len = base64.length, i, p = 0, encoded1, encoded2, encoded3, encoded4;
+    if (base64[base64.length - 1] === '=') {
+        bufferLength--;
+        if (base64[base64.length - 2] === '=') {
+            bufferLength--;
+        }
+    }
+    const arraybuffer = new ArrayBuffer(bufferLength), bytes = new Uint8Array(arraybuffer);
+    for (i = 0; i < len; i += 4) {
+        encoded1 = lookup$1[base64.charCodeAt(i)];
+        encoded2 = lookup$1[base64.charCodeAt(i + 1)];
+        encoded3 = lookup$1[base64.charCodeAt(i + 2)];
+        encoded4 = lookup$1[base64.charCodeAt(i + 3)];
+        bytes[p++] = (encoded1 << 2) | (encoded2 >> 4);
+        bytes[p++] = ((encoded2 & 15) << 4) | (encoded3 >> 2);
+        bytes[p++] = ((encoded3 & 3) << 6) | (encoded4 & 63);
+    }
+    return arraybuffer;
+};
+
+const withNativeArrayBuffer$1 = typeof ArrayBuffer === "function";
+const decodePacket = (encodedPacket, binaryType) => {
+    if (typeof encodedPacket !== "string") {
+        return {
+            type: "message",
+            data: mapBinary(encodedPacket, binaryType),
+        };
+    }
+    const type = encodedPacket.charAt(0);
+    if (type === "b") {
+        return {
+            type: "message",
+            data: decodeBase64Packet(encodedPacket.substring(1), binaryType),
+        };
+    }
+    const packetType = PACKET_TYPES_REVERSE[type];
+    if (!packetType) {
+        return ERROR_PACKET;
+    }
+    return encodedPacket.length > 1
+        ? {
+            type: PACKET_TYPES_REVERSE[type],
+            data: encodedPacket.substring(1),
+        }
+        : {
+            type: PACKET_TYPES_REVERSE[type],
+        };
+};
+const decodeBase64Packet = (data, binaryType) => {
+    if (withNativeArrayBuffer$1) {
+        const decoded = decode$1(data);
+        return mapBinary(decoded, binaryType);
+    }
+    else {
+        return { base64: true, data }; // fallback for old browsers
+    }
+};
+const mapBinary = (data, binaryType) => {
+    switch (binaryType) {
+        case "blob":
+            if (data instanceof Blob) {
+                // from WebSocket + binaryType "blob"
+                return data;
+            }
+            else {
+                // from HTTP long-polling or WebTransport
+                return new Blob([data]);
+            }
+        case "arraybuffer":
+        default:
+            if (data instanceof ArrayBuffer) {
+                // from HTTP long-polling (base64) or WebSocket + binaryType "arraybuffer"
+                return data;
+            }
+            else {
+                // from WebTransport (Uint8Array)
+                return data.buffer;
+            }
+    }
+};
+
+const SEPARATOR = String.fromCharCode(30); // see https://en.wikipedia.org/wiki/Delimiter#ASCII_delimited_text
+const encodePayload = (packets, callback) => {
+    // some packets may be added to the array while encoding, so the initial length must be saved
+    const length = packets.length;
+    const encodedPackets = new Array(length);
+    let count = 0;
+    packets.forEach((packet, i) => {
+        // force base64 encoding for binary packets
+        encodePacket(packet, false, (encodedPacket) => {
+            encodedPackets[i] = encodedPacket;
+            if (++count === length) {
+                callback(encodedPackets.join(SEPARATOR));
+            }
+        });
+    });
+};
+const decodePayload = (encodedPayload, binaryType) => {
+    const encodedPackets = encodedPayload.split(SEPARATOR);
+    const packets = [];
+    for (let i = 0; i < encodedPackets.length; i++) {
+        const decodedPacket = decodePacket(encodedPackets[i], binaryType);
+        packets.push(decodedPacket);
+        if (decodedPacket.type === "error") {
+            break;
+        }
+    }
+    return packets;
+};
+function createPacketEncoderStream() {
+    return new TransformStream({
+        transform(packet, controller) {
+            encodePacketToBinary(packet, (encodedPacket) => {
+                const payloadLength = encodedPacket.length;
+                let header;
+                // inspired by the WebSocket format: https://developer.mozilla.org/en-US/docs/Web/API/WebSockets_API/Writing_WebSocket_servers#decoding_payload_length
+                if (payloadLength < 126) {
+                    header = new Uint8Array(1);
+                    new DataView(header.buffer).setUint8(0, payloadLength);
+                }
+                else if (payloadLength < 65536) {
+                    header = new Uint8Array(3);
+                    const view = new DataView(header.buffer);
+                    view.setUint8(0, 126);
+                    view.setUint16(1, payloadLength);
+                }
+                else {
+                    header = new Uint8Array(9);
+                    const view = new DataView(header.buffer);
+                    view.setUint8(0, 127);
+                    view.setBigUint64(1, BigInt(payloadLength));
+                }
+                // first bit indicates whether the payload is plain text (0) or binary (1)
+                if (packet.data && typeof packet.data !== "string") {
+                    header[0] |= 0x80;
+                }
+                controller.enqueue(header);
+                controller.enqueue(encodedPacket);
+            });
+        },
+    });
+}
+let TEXT_DECODER;
+function totalLength(chunks) {
+    return chunks.reduce((acc, chunk) => acc + chunk.length, 0);
+}
+function concatChunks(chunks, size) {
+    if (chunks[0].length === size) {
+        return chunks.shift();
+    }
+    const buffer = new Uint8Array(size);
+    let j = 0;
+    for (let i = 0; i < size; i++) {
+        buffer[i] = chunks[0][j++];
+        if (j === chunks[0].length) {
+            chunks.shift();
+            j = 0;
+        }
+    }
+    if (chunks.length && j < chunks[0].length) {
+        chunks[0] = chunks[0].slice(j);
+    }
+    return buffer;
+}
+function createPacketDecoderStream(maxPayload, binaryType) {
+    if (!TEXT_DECODER) {
+        TEXT_DECODER = new TextDecoder();
+    }
+    const chunks = [];
+    let state = 0 /* State.READ_HEADER */;
+    let expectedLength = -1;
+    let isBinary = false;
+    return new TransformStream({
+        transform(chunk, controller) {
+            chunks.push(chunk);
+            while (true) {
+                if (state === 0 /* State.READ_HEADER */) {
+                    if (totalLength(chunks) < 1) {
+                        break;
+                    }
+                    const header = concatChunks(chunks, 1);
+                    isBinary = (header[0] & 0x80) === 0x80;
+                    expectedLength = header[0] & 0x7f;
+                    if (expectedLength < 126) {
+                        state = 3 /* State.READ_PAYLOAD */;
+                    }
+                    else if (expectedLength === 126) {
+                        state = 1 /* State.READ_EXTENDED_LENGTH_16 */;
+                    }
+                    else {
+                        state = 2 /* State.READ_EXTENDED_LENGTH_64 */;
+                    }
+                }
+                else if (state === 1 /* State.READ_EXTENDED_LENGTH_16 */) {
+                    if (totalLength(chunks) < 2) {
+                        break;
+                    }
+                    const headerArray = concatChunks(chunks, 2);
+                    expectedLength = new DataView(headerArray.buffer, headerArray.byteOffset, headerArray.length).getUint16(0);
+                    state = 3 /* State.READ_PAYLOAD */;
+                }
+                else if (state === 2 /* State.READ_EXTENDED_LENGTH_64 */) {
+                    if (totalLength(chunks) < 8) {
+                        break;
+                    }
+                    const headerArray = concatChunks(chunks, 8);
+                    const view = new DataView(headerArray.buffer, headerArray.byteOffset, headerArray.length);
+                    const n = view.getUint32(0);
+                    if (n > Math.pow(2, 53 - 32) - 1) {
+                        // the maximum safe integer in JavaScript is 2^53 - 1
+                        controller.enqueue(ERROR_PACKET);
+                        break;
+                    }
+                    expectedLength = n * Math.pow(2, 32) + view.getUint32(4);
+                    state = 3 /* State.READ_PAYLOAD */;
+                }
+                else {
+                    if (totalLength(chunks) < expectedLength) {
+                        break;
+                    }
+                    const data = concatChunks(chunks, expectedLength);
+                    controller.enqueue(decodePacket(isBinary ? data : TEXT_DECODER.decode(data), binaryType));
+                    state = 0 /* State.READ_HEADER */;
+                }
+                if (expectedLength === 0 || expectedLength > maxPayload) {
+                    controller.enqueue(ERROR_PACKET);
+                    break;
+                }
+            }
+        },
+    });
+}
+const protocol = 4;
+
+/**
+ * Initialize a new `Emitter`.
+ *
+ * @api public
+ */
+
+function Emitter(obj) {
+  if (obj) return mixin(obj);
+}
+
+/**
+ * Mixin the emitter properties.
+ *
+ * @param {Object} obj
+ * @return {Object}
+ * @api private
+ */
+
+function mixin(obj) {
+  for (var key in Emitter.prototype) {
+    obj[key] = Emitter.prototype[key];
+  }
+  return obj;
+}
+
+/**
+ * Listen on the given `event` with `fn`.
+ *
+ * @param {String} event
+ * @param {Function} fn
+ * @return {Emitter}
+ * @api public
+ */
+
+Emitter.prototype.on =
+Emitter.prototype.addEventListener = function(event, fn){
+  this._callbacks = this._callbacks || {};
+  (this._callbacks['$' + event] = this._callbacks['$' + event] || [])
+    .push(fn);
+  return this;
+};
+
+/**
+ * Adds an `event` listener that will be invoked a single
+ * time then automatically removed.
+ *
+ * @param {String} event
+ * @param {Function} fn
+ * @return {Emitter}
+ * @api public
+ */
+
+Emitter.prototype.once = function(event, fn){
+  function on() {
+    this.off(event, on);
+    fn.apply(this, arguments);
+  }
+
+  on.fn = fn;
+  this.on(event, on);
+  return this;
+};
+
+/**
+ * Remove the given callback for `event` or all
+ * registered callbacks.
+ *
+ * @param {String} event
+ * @param {Function} fn
+ * @return {Emitter}
+ * @api public
+ */
+
+Emitter.prototype.off =
+Emitter.prototype.removeListener =
+Emitter.prototype.removeAllListeners =
+Emitter.prototype.removeEventListener = function(event, fn){
+  this._callbacks = this._callbacks || {};
+
+  // all
+  if (0 == arguments.length) {
+    this._callbacks = {};
+    return this;
+  }
+
+  // specific event
+  var callbacks = this._callbacks['$' + event];
+  if (!callbacks) return this;
+
+  // remove all handlers
+  if (1 == arguments.length) {
+    delete this._callbacks['$' + event];
+    return this;
+  }
+
+  // remove specific handler
+  var cb;
+  for (var i = 0; i < callbacks.length; i++) {
+    cb = callbacks[i];
+    if (cb === fn || cb.fn === fn) {
+      callbacks.splice(i, 1);
+      break;
+    }
+  }
+
+  // Remove event specific arrays for event types that no
+  // one is subscribed for to avoid memory leak.
+  if (callbacks.length === 0) {
+    delete this._callbacks['$' + event];
+  }
+
+  return this;
+};
+
+/**
+ * Emit `event` with the given args.
+ *
+ * @param {String} event
+ * @param {Mixed} ...
+ * @return {Emitter}
+ */
+
+Emitter.prototype.emit = function(event){
+  this._callbacks = this._callbacks || {};
+
+  var args = new Array(arguments.length - 1)
+    , callbacks = this._callbacks['$' + event];
+
+  for (var i = 1; i < arguments.length; i++) {
+    args[i - 1] = arguments[i];
+  }
+
+  if (callbacks) {
+    callbacks = callbacks.slice(0);
+    for (var i = 0, len = callbacks.length; i < len; ++i) {
+      callbacks[i].apply(this, args);
+    }
+  }
+
+  return this;
+};
+
+// alias used for reserved events (protected method)
+Emitter.prototype.emitReserved = Emitter.prototype.emit;
+
+/**
+ * Return array of callbacks for `event`.
+ *
+ * @param {String} event
+ * @return {Array}
+ * @api public
+ */
+
+Emitter.prototype.listeners = function(event){
+  this._callbacks = this._callbacks || {};
+  return this._callbacks['$' + event] || [];
+};
+
+/**
+ * Check if this emitter has `event` handlers.
+ *
+ * @param {String} event
+ * @return {Boolean}
+ * @api public
+ */
+
+Emitter.prototype.hasListeners = function(event){
+  return !! this.listeners(event).length;
+};
+
+const nextTick = (() => {
+    const isPromiseAvailable = typeof Promise === "function" && typeof Promise.resolve === "function";
+    if (isPromiseAvailable) {
+        return (cb) => Promise.resolve().then(cb);
+    }
+    else {
+        return (cb, setTimeoutFn) => setTimeoutFn(cb, 0);
+    }
+})();
+const globalThisShim = (() => {
+    if (typeof self !== "undefined") {
+        return self;
+    }
+    else if (typeof window !== "undefined") {
+        return window;
+    }
+    else {
+        return Function("return this")();
+    }
+})();
+const defaultBinaryType = "arraybuffer";
+function createCookieJar() { }
+
+function pick(obj, ...attr) {
+    return attr.reduce((acc, k) => {
+        if (obj.hasOwnProperty(k)) {
+            acc[k] = obj[k];
+        }
+        return acc;
+    }, {});
+}
+// Keep a reference to the real timeout functions so they can be used when overridden
+const NATIVE_SET_TIMEOUT = globalThisShim.setTimeout;
+const NATIVE_CLEAR_TIMEOUT = globalThisShim.clearTimeout;
+function installTimerFunctions(obj, opts) {
+    if (opts.useNativeTimers) {
+        obj.setTimeoutFn = NATIVE_SET_TIMEOUT.bind(globalThisShim);
+        obj.clearTimeoutFn = NATIVE_CLEAR_TIMEOUT.bind(globalThisShim);
+    }
+    else {
+        obj.setTimeoutFn = globalThisShim.setTimeout.bind(globalThisShim);
+        obj.clearTimeoutFn = globalThisShim.clearTimeout.bind(globalThisShim);
+    }
+}
+// base64 encoded buffers are about 33% bigger (https://en.wikipedia.org/wiki/Base64)
+const BASE64_OVERHEAD = 1.33;
+// we could also have used `new Blob([obj]).size`, but it isn't supported in IE9
+function byteLength(obj) {
+    if (typeof obj === "string") {
+        return utf8Length(obj);
+    }
+    // arraybuffer or blob
+    return Math.ceil((obj.byteLength || obj.size) * BASE64_OVERHEAD);
+}
+function utf8Length(str) {
+    let c = 0, length = 0;
+    for (let i = 0, l = str.length; i < l; i++) {
+        c = str.charCodeAt(i);
+        if (c < 0x80) {
+            length += 1;
+        }
+        else if (c < 0x800) {
+            length += 2;
+        }
+        else if (c < 0xd800 || c >= 0xe000) {
+            length += 3;
+        }
+        else {
+            i++;
+            length += 4;
+        }
+    }
+    return length;
+}
+/**
+ * Generates a random 8-characters string.
+ */
+function randomString() {
+    return (Date.now().toString(36).substring(3) +
+        Math.random().toString(36).substring(2, 5));
+}
+
+// imported from https://github.com/galkn/querystring
+/**
+ * Compiles a querystring
+ * Returns string representation of the object
+ *
+ * @param {Object}
+ * @api private
+ */
+function encode(obj) {
+    let str = '';
+    for (let i in obj) {
+        if (obj.hasOwnProperty(i)) {
+            if (str.length)
+                str += '&';
+            str += encodeURIComponent(i) + '=' + encodeURIComponent(obj[i]);
+        }
+    }
+    return str;
+}
+/**
+ * Parses a simple querystring into an object
+ *
+ * @param {String} qs
+ * @api private
+ */
+function decode(qs) {
+    let qry = {};
+    let pairs = qs.split('&');
+    for (let i = 0, l = pairs.length; i < l; i++) {
+        let pair = pairs[i].split('=');
+        qry[decodeURIComponent(pair[0])] = decodeURIComponent(pair[1]);
+    }
+    return qry;
+}
+
+class TransportError extends Error {
+    constructor(reason, description, context) {
+        super(reason);
+        this.description = description;
+        this.context = context;
+        this.type = "TransportError";
+    }
+}
+class Transport extends Emitter {
+    /**
+     * Transport abstract constructor.
+     *
+     * @param {Object} opts - options
+     * @protected
+     */
+    constructor(opts) {
+        super();
+        this.writable = false;
+        installTimerFunctions(this, opts);
+        this.opts = opts;
+        this.query = opts.query;
+        this.socket = opts.socket;
+        this.supportsBinary = !opts.forceBase64;
+    }
+    /**
+     * Emits an error.
+     *
+     * @param {String} reason
+     * @param description
+     * @param context - the error context
+     * @return {Transport} for chaining
+     * @protected
+     */
+    onError(reason, description, context) {
+        super.emitReserved("error", new TransportError(reason, description, context));
+        return this;
+    }
+    /**
+     * Opens the transport.
+     */
+    open() {
+        this.readyState = "opening";
+        this.doOpen();
+        return this;
+    }
+    /**
+     * Closes the transport.
+     */
+    close() {
+        if (this.readyState === "opening" || this.readyState === "open") {
+            this.doClose();
+            this.onClose();
+        }
+        return this;
+    }
+    /**
+     * Sends multiple packets.
+     *
+     * @param {Array} packets
+     */
+    send(packets) {
+        if (this.readyState === "open") {
+            this.write(packets);
+        }
+    }
+    /**
+     * Called upon open
+     *
+     * @protected
+     */
+    onOpen() {
+        this.readyState = "open";
+        this.writable = true;
+        super.emitReserved("open");
+    }
+    /**
+     * Called with data.
+     *
+     * @param {String} data
+     * @protected
+     */
+    onData(data) {
+        const packet = decodePacket(data, this.socket.binaryType);
+        this.onPacket(packet);
+    }
+    /**
+     * Called with a decoded packet.
+     *
+     * @protected
+     */
+    onPacket(packet) {
+        super.emitReserved("packet", packet);
+    }
+    /**
+     * Called upon close.
+     *
+     * @protected
+     */
+    onClose(details) {
+        this.readyState = "closed";
+        super.emitReserved("close", details);
+    }
+    /**
+     * Pauses the transport, in order not to lose packets during an upgrade.
+     *
+     * @param onPause
+     */
+    pause(onPause) { }
+    createUri(schema, query = {}) {
+        return (schema +
+            "://" +
+            this._hostname() +
+            this._port() +
+            this.opts.path +
+            this._query(query));
+    }
+    _hostname() {
+        const hostname = this.opts.hostname;
+        return hostname.indexOf(":") === -1 ? hostname : "[" + hostname + "]";
+    }
+    _port() {
+        if (this.opts.port &&
+            ((this.opts.secure && Number(this.opts.port) !== 443) ||
+                (!this.opts.secure && Number(this.opts.port) !== 80))) {
+            return ":" + this.opts.port;
+        }
+        else {
+            return "";
+        }
+    }
+    _query(query) {
+        const encodedQuery = encode(query);
+        return encodedQuery.length ? "?" + encodedQuery : "";
+    }
+}
+
+class Polling extends Transport {
+    constructor() {
+        super(...arguments);
+        this._polling = false;
+    }
+    get name() {
+        return "polling";
+    }
+    /**
+     * Opens the socket (triggers polling). We write a PING message to determine
+     * when the transport is open.
+     *
+     * @protected
+     */
+    doOpen() {
+        this._poll();
+    }
+    /**
+     * Pauses polling.
+     *
+     * @param {Function} onPause - callback upon buffers are flushed and transport is paused
+     * @package
+     */
+    pause(onPause) {
+        this.readyState = "pausing";
+        const pause = () => {
+            this.readyState = "paused";
+            onPause();
+        };
+        if (this._polling || !this.writable) {
+            let total = 0;
+            if (this._polling) {
+                total++;
+                this.once("pollComplete", function () {
+                    --total || pause();
+                });
+            }
+            if (!this.writable) {
+                total++;
+                this.once("drain", function () {
+                    --total || pause();
+                });
+            }
+        }
+        else {
+            pause();
+        }
+    }
+    /**
+     * Starts polling cycle.
+     *
+     * @private
+     */
+    _poll() {
+        this._polling = true;
+        this.doPoll();
+        this.emitReserved("poll");
+    }
+    /**
+     * Overloads onData to detect payloads.
+     *
+     * @protected
+     */
+    onData(data) {
+        const callback = (packet) => {
+            // if its the first message we consider the transport open
+            if ("opening" === this.readyState && packet.type === "open") {
+                this.onOpen();
+            }
+            // if its a close packet, we close the ongoing requests
+            if ("close" === packet.type) {
+                this.onClose({ description: "transport closed by the server" });
+                return false;
+            }
+            // otherwise bypass onData and handle the message
+            this.onPacket(packet);
+        };
+        // decode payload
+        decodePayload(data, this.socket.binaryType).forEach(callback);
+        // if an event did not trigger closing
+        if ("closed" !== this.readyState) {
+            // if we got data we're not polling
+            this._polling = false;
+            this.emitReserved("pollComplete");
+            if ("open" === this.readyState) {
+                this._poll();
+            }
+        }
+    }
+    /**
+     * For polling, send a close packet.
+     *
+     * @protected
+     */
+    doClose() {
+        const close = () => {
+            this.write([{ type: "close" }]);
+        };
+        if ("open" === this.readyState) {
+            close();
+        }
+        else {
+            // in case we're trying to close while
+            // handshaking is in progress (GH-164)
+            this.once("open", close);
+        }
+    }
+    /**
+     * Writes a packets payload.
+     *
+     * @param {Array} packets - data packets
+     * @protected
+     */
+    write(packets) {
+        this.writable = false;
+        encodePayload(packets, (data) => {
+            this.doWrite(data, () => {
+                this.writable = true;
+                this.emitReserved("drain");
+            });
+        });
+    }
+    /**
+     * Generates uri for connection.
+     *
+     * @private
+     */
+    uri() {
+        const schema = this.opts.secure ? "https" : "http";
+        const query = this.query || {};
+        // cache busting is forced
+        if (false !== this.opts.timestampRequests) {
+            query[this.opts.timestampParam] = randomString();
+        }
+        if (!this.supportsBinary && !query.sid) {
+            query.b64 = 1;
+        }
+        return this.createUri(schema, query);
+    }
+}
+
+// imported from https://github.com/component/has-cors
+let value = false;
+try {
+    value = typeof XMLHttpRequest !== 'undefined' &&
+        'withCredentials' in new XMLHttpRequest();
+}
+catch (err) {
+    // if XMLHttp support is disabled in IE then it will throw
+    // when trying to create
+}
+const hasCORS = value;
+
+function empty() { }
+class BaseXHR extends Polling {
+    /**
+     * XHR Polling constructor.
+     *
+     * @param {Object} opts
+     * @package
+     */
+    constructor(opts) {
+        super(opts);
+        if (typeof location !== "undefined") {
+            const isSSL = "https:" === location.protocol;
+            let port = location.port;
+            // some user agents have empty `location.port`
+            if (!port) {
+                port = isSSL ? "443" : "80";
+            }
+            this.xd =
+                (typeof location !== "undefined" &&
+                    opts.hostname !== location.hostname) ||
+                    port !== opts.port;
+        }
+    }
+    /**
+     * Sends data.
+     *
+     * @param {String} data - data to send.
+     * @param {Function} fn - called upon flush.
+     * @private
+     */
+    doWrite(data, fn) {
+        const req = this.request({
+            method: "POST",
+            data: data,
+        });
+        req.on("success", fn);
+        req.on("error", (xhrStatus, context) => {
+            this.onError("xhr post error", xhrStatus, context);
+        });
+    }
+    /**
+     * Starts a poll cycle.
+     *
+     * @private
+     */
+    doPoll() {
+        const req = this.request();
+        req.on("data", this.onData.bind(this));
+        req.on("error", (xhrStatus, context) => {
+            this.onError("xhr poll error", xhrStatus, context);
+        });
+        this.pollXhr = req;
+    }
+}
+class Request extends Emitter {
+    /**
+     * Request constructor
+     *
+     * @param {Object} options
+     * @package
+     */
+    constructor(createRequest, uri, opts) {
+        super();
+        this.createRequest = createRequest;
+        installTimerFunctions(this, opts);
+        this._opts = opts;
+        this._method = opts.method || "GET";
+        this._uri = uri;
+        this._data = undefined !== opts.data ? opts.data : null;
+        this._create();
+    }
+    /**
+     * Creates the XHR object and sends the request.
+     *
+     * @private
+     */
+    _create() {
+        var _a;
+        const opts = pick(this._opts, "agent", "pfx", "key", "passphrase", "cert", "ca", "ciphers", "rejectUnauthorized", "autoUnref");
+        opts.xdomain = !!this._opts.xd;
+        const xhr = (this._xhr = this.createRequest(opts));
+        try {
+            xhr.open(this._method, this._uri, true);
+            try {
+                if (this._opts.extraHeaders) {
+                    // @ts-ignore
+                    xhr.setDisableHeaderCheck && xhr.setDisableHeaderCheck(true);
+                    for (let i in this._opts.extraHeaders) {
+                        if (this._opts.extraHeaders.hasOwnProperty(i)) {
+                            xhr.setRequestHeader(i, this._opts.extraHeaders[i]);
+                        }
+                    }
+                }
+            }
+            catch (e) { }
+            if ("POST" === this._method) {
+                try {
+                    xhr.setRequestHeader("Content-type", "text/plain;charset=UTF-8");
+                }
+                catch (e) { }
+            }
+            try {
+                xhr.setRequestHeader("Accept", "*/*");
+            }
+            catch (e) { }
+            (_a = this._opts.cookieJar) === null || _a === void 0 ? void 0 : _a.addCookies(xhr);
+            // ie6 check
+            if ("withCredentials" in xhr) {
+                xhr.withCredentials = this._opts.withCredentials;
+            }
+            if (this._opts.requestTimeout) {
+                xhr.timeout = this._opts.requestTimeout;
+            }
+            xhr.onreadystatechange = () => {
+                var _a;
+                if (xhr.readyState === 3) {
+                    (_a = this._opts.cookieJar) === null || _a === void 0 ? void 0 : _a.parseCookies(
+                    // @ts-ignore
+                    xhr.getResponseHeader("set-cookie"));
+                }
+                if (4 !== xhr.readyState)
+                    return;
+                if (200 === xhr.status || 1223 === xhr.status) {
+                    this._onLoad();
+                }
+                else {
+                    // make sure the `error` event handler that's user-set
+                    // does not throw in the same tick and gets caught here
+                    this.setTimeoutFn(() => {
+                        this._onError(typeof xhr.status === "number" ? xhr.status : 0);
+                    }, 0);
+                }
+            };
+            xhr.send(this._data);
+        }
+        catch (e) {
+            // Need to defer since .create() is called directly from the constructor
+            // and thus the 'error' event can only be only bound *after* this exception
+            // occurs.  Therefore, also, we cannot throw here at all.
+            this.setTimeoutFn(() => {
+                this._onError(e);
+            }, 0);
+            return;
+        }
+        if (typeof document !== "undefined") {
+            this._index = Request.requestsCount++;
+            Request.requests[this._index] = this;
+        }
+    }
+    /**
+     * Called upon error.
+     *
+     * @private
+     */
+    _onError(err) {
+        this.emitReserved("error", err, this._xhr);
+        this._cleanup(true);
+    }
+    /**
+     * Cleans up house.
+     *
+     * @private
+     */
+    _cleanup(fromError) {
+        if ("undefined" === typeof this._xhr || null === this._xhr) {
+            return;
+        }
+        this._xhr.onreadystatechange = empty;
+        if (fromError) {
+            try {
+                this._xhr.abort();
+            }
+            catch (e) { }
+        }
+        if (typeof document !== "undefined") {
+            delete Request.requests[this._index];
+        }
+        this._xhr = null;
+    }
+    /**
+     * Called upon load.
+     *
+     * @private
+     */
+    _onLoad() {
+        const data = this._xhr.responseText;
+        if (data !== null) {
+            this.emitReserved("data", data);
+            this.emitReserved("success");
+            this._cleanup();
+        }
+    }
+    /**
+     * Aborts the request.
+     *
+     * @package
+     */
+    abort() {
+        this._cleanup();
+    }
+}
+Request.requestsCount = 0;
+Request.requests = {};
+/**
+ * Aborts pending requests when unloading the window. This is needed to prevent
+ * memory leaks (e.g. when using IE) and to ensure that no spurious error is
+ * emitted.
+ */
+if (typeof document !== "undefined") {
+    // @ts-ignore
+    if (typeof attachEvent === "function") {
+        // @ts-ignore
+        attachEvent("onunload", unloadHandler);
+    }
+    else if (typeof addEventListener === "function") {
+        const terminationEvent = "onpagehide" in globalThisShim ? "pagehide" : "unload";
+        addEventListener(terminationEvent, unloadHandler, false);
+    }
+}
+function unloadHandler() {
+    for (let i in Request.requests) {
+        if (Request.requests.hasOwnProperty(i)) {
+            Request.requests[i].abort();
+        }
+    }
+}
+const hasXHR2 = (function () {
+    const xhr = newRequest({
+        xdomain: false,
+    });
+    return xhr && xhr.responseType !== null;
+})();
+/**
+ * HTTP long-polling based on the built-in `XMLHttpRequest` object.
+ *
+ * Usage: browser
+ *
+ * @see https://developer.mozilla.org/en-US/docs/Web/API/XMLHttpRequest
+ */
+class XHR extends BaseXHR {
+    constructor(opts) {
+        super(opts);
+        const forceBase64 = opts && opts.forceBase64;
+        this.supportsBinary = hasXHR2 && !forceBase64;
+    }
+    request(opts = {}) {
+        Object.assign(opts, { xd: this.xd }, this.opts);
+        return new Request(newRequest, this.uri(), opts);
+    }
+}
+function newRequest(opts) {
+    const xdomain = opts.xdomain;
+    // XMLHttpRequest can be disabled on IE
+    try {
+        if ("undefined" !== typeof XMLHttpRequest && (!xdomain || hasCORS)) {
+            return new XMLHttpRequest();
+        }
+    }
+    catch (e) { }
+    if (!xdomain) {
+        try {
+            return new globalThisShim[["Active"].concat("Object").join("X")]("Microsoft.XMLHTTP");
+        }
+        catch (e) { }
+    }
+}
+
+// detect ReactNative environment
+const isReactNative = typeof navigator !== "undefined" &&
+    typeof navigator.product === "string" &&
+    navigator.product.toLowerCase() === "reactnative";
+class BaseWS extends Transport {
+    get name() {
+        return "websocket";
+    }
+    doOpen() {
+        const uri = this.uri();
+        const protocols = this.opts.protocols;
+        // React Native only supports the 'headers' option, and will print a warning if anything else is passed
+        const opts = isReactNative
+            ? {}
+            : pick(this.opts, "agent", "perMessageDeflate", "pfx", "key", "passphrase", "cert", "ca", "ciphers", "rejectUnauthorized", "localAddress", "protocolVersion", "origin", "maxPayload", "family", "checkServerIdentity");
+        if (this.opts.extraHeaders) {
+            opts.headers = this.opts.extraHeaders;
+        }
+        try {
+            this.ws = this.createSocket(uri, protocols, opts);
+        }
+        catch (err) {
+            return this.emitReserved("error", err);
+        }
+        this.ws.binaryType = this.socket.binaryType;
+        this.addEventListeners();
+    }
+    /**
+     * Adds event listeners to the socket
+     *
+     * @private
+     */
+    addEventListeners() {
+        this.ws.onopen = () => {
+            if (this.opts.autoUnref) {
+                this.ws._socket.unref();
+            }
+            this.onOpen();
+        };
+        this.ws.onclose = (closeEvent) => this.onClose({
+            description: "websocket connection closed",
+            context: closeEvent,
+        });
+        this.ws.onmessage = (ev) => this.onData(ev.data);
+        this.ws.onerror = (e) => this.onError("websocket error", e);
+    }
+    write(packets) {
+        this.writable = false;
+        // encodePacket efficient as it uses WS framing
+        // no need for encodePayload
+        for (let i = 0; i < packets.length; i++) {
+            const packet = packets[i];
+            const lastPacket = i === packets.length - 1;
+            encodePacket(packet, this.supportsBinary, (data) => {
+                // Sometimes the websocket has already been closed but the browser didn't
+                // have a chance of informing us about it yet, in that case send will
+                // throw an error
+                try {
+                    this.doWrite(packet, data);
+                }
+                catch (e) {
+                }
+                if (lastPacket) {
+                    // fake drain
+                    // defer to next tick to allow Socket to clear writeBuffer
+                    nextTick(() => {
+                        this.writable = true;
+                        this.emitReserved("drain");
+                    }, this.setTimeoutFn);
+                }
+            });
+        }
+    }
+    doClose() {
+        if (typeof this.ws !== "undefined") {
+            this.ws.onerror = () => { };
+            this.ws.close();
+            this.ws = null;
+        }
+    }
+    /**
+     * Generates uri for connection.
+     *
+     * @private
+     */
+    uri() {
+        const schema = this.opts.secure ? "wss" : "ws";
+        const query = this.query || {};
+        // append timestamp to URI
+        if (this.opts.timestampRequests) {
+            query[this.opts.timestampParam] = randomString();
+        }
+        // communicate binary support capabilities
+        if (!this.supportsBinary) {
+            query.b64 = 1;
+        }
+        return this.createUri(schema, query);
+    }
+}
+const WebSocketCtor = globalThisShim.WebSocket || globalThisShim.MozWebSocket;
+/**
+ * WebSocket transport based on the built-in `WebSocket` object.
+ *
+ * Usage: browser, Node.js (since v21), Deno, Bun
+ *
+ * @see https://developer.mozilla.org/en-US/docs/Web/API/WebSocket
+ * @see https://caniuse.com/mdn-api_websocket
+ * @see https://nodejs.org/api/globals.html#websocket
+ */
+class WS extends BaseWS {
+    createSocket(uri, protocols, opts) {
+        return !isReactNative
+            ? protocols
+                ? new WebSocketCtor(uri, protocols)
+                : new WebSocketCtor(uri)
+            : new WebSocketCtor(uri, protocols, opts);
+    }
+    doWrite(_packet, data) {
+        this.ws.send(data);
+    }
+}
+
+/**
+ * WebTransport transport based on the built-in `WebTransport` object.
+ *
+ * Usage: browser, Node.js (with the `@fails-components/webtransport` package)
+ *
+ * @see https://developer.mozilla.org/en-US/docs/Web/API/WebTransport
+ * @see https://caniuse.com/webtransport
+ */
+class WT extends Transport {
+    get name() {
+        return "webtransport";
+    }
+    doOpen() {
+        try {
+            // @ts-ignore
+            this._transport = new WebTransport(this.createUri("https"), this.opts.transportOptions[this.name]);
+        }
+        catch (err) {
+            return this.emitReserved("error", err);
+        }
+        this._transport.closed
+            .then(() => {
+            this.onClose();
+        })
+            .catch((err) => {
+            this.onError("webtransport error", err);
+        });
+        // note: we could have used async/await, but that would require some additional polyfills
+        this._transport.ready.then(() => {
+            this._transport.createBidirectionalStream().then((stream) => {
+                const decoderStream = createPacketDecoderStream(Number.MAX_SAFE_INTEGER, this.socket.binaryType);
+                const reader = stream.readable.pipeThrough(decoderStream).getReader();
+                const encoderStream = createPacketEncoderStream();
+                encoderStream.readable.pipeTo(stream.writable);
+                this._writer = encoderStream.writable.getWriter();
+                const read = () => {
+                    reader
+                        .read()
+                        .then(({ done, value }) => {
+                        if (done) {
+                            return;
+                        }
+                        this.onPacket(value);
+                        read();
+                    })
+                        .catch((err) => {
+                    });
+                };
+                read();
+                const packet = { type: "open" };
+                if (this.query.sid) {
+                    packet.data = `{"sid":"${this.query.sid}"}`;
+                }
+                this._writer.write(packet).then(() => this.onOpen());
+            });
+        });
+    }
+    write(packets) {
+        this.writable = false;
+        for (let i = 0; i < packets.length; i++) {
+            const packet = packets[i];
+            const lastPacket = i === packets.length - 1;
+            this._writer.write(packet).then(() => {
+                if (lastPacket) {
+                    nextTick(() => {
+                        this.writable = true;
+                        this.emitReserved("drain");
+                    }, this.setTimeoutFn);
+                }
+            });
+        }
+    }
+    doClose() {
+        var _a;
+        (_a = this._transport) === null || _a === void 0 ? void 0 : _a.close();
+    }
+}
+
+const transports = {
+    websocket: WS,
+    webtransport: WT,
+    polling: XHR,
+};
+
+// imported from https://github.com/galkn/parseuri
+/**
+ * Parses a URI
+ *
+ * Note: we could also have used the built-in URL object, but it isn't supported on all platforms.
+ *
+ * See:
+ * - https://developer.mozilla.org/en-US/docs/Web/API/URL
+ * - https://caniuse.com/url
+ * - https://www.rfc-editor.org/rfc/rfc3986#appendix-B
+ *
+ * History of the parse() method:
+ * - first commit: https://github.com/socketio/socket.io-client/commit/4ee1d5d94b3906a9c052b459f1a818b15f38f91c
+ * - export into its own module: https://github.com/socketio/engine.io-client/commit/de2c561e4564efeb78f1bdb1ba39ef81b2822cb3
+ * - reimport: https://github.com/socketio/engine.io-client/commit/df32277c3f6d622eec5ed09f493cae3f3391d242
+ *
+ * @author Steven Levithan <stevenlevithan.com> (MIT license)
+ * @api private
+ */
+const re = /^(?:(?![^:@\/?#]+:[^:@\/]*@)(http|https|ws|wss):\/\/)?((?:(([^:@\/?#]*)(?::([^:@\/?#]*))?)?@)?((?:[a-f0-9]{0,4}:){2,7}[a-f0-9]{0,4}|[^:\/?#]*)(?::(\d*))?)(((\/(?:[^?#](?![^?#\/]*\.[^?#\/.]+(?:[?#]|$)))*\/?)?([^?#\/]*))(?:\?([^#]*))?(?:#(.*))?)/;
+const parts = [
+    'source', 'protocol', 'authority', 'userInfo', 'user', 'password', 'host', 'port', 'relative', 'path', 'directory', 'file', 'query', 'anchor'
+];
+function parse(str) {
+    if (str.length > 8000) {
+        throw "URI too long";
+    }
+    const src = str, b = str.indexOf('['), e = str.indexOf(']');
+    if (b != -1 && e != -1) {
+        str = str.substring(0, b) + str.substring(b, e).replace(/:/g, ';') + str.substring(e, str.length);
+    }
+    let m = re.exec(str || ''), uri = {}, i = 14;
+    while (i--) {
+        uri[parts[i]] = m[i] || '';
+    }
+    if (b != -1 && e != -1) {
+        uri.source = src;
+        uri.host = uri.host.substring(1, uri.host.length - 1).replace(/;/g, ':');
+        uri.authority = uri.authority.replace('[', '').replace(']', '').replace(/;/g, ':');
+        uri.ipv6uri = true;
+    }
+    uri.pathNames = pathNames(uri, uri['path']);
+    uri.queryKey = queryKey(uri, uri['query']);
+    return uri;
+}
+function pathNames(obj, path) {
+    const regx = /\/{2,9}/g, names = path.replace(regx, "/").split("/");
+    if (path.slice(0, 1) == '/' || path.length === 0) {
+        names.splice(0, 1);
+    }
+    if (path.slice(-1) == '/') {
+        names.splice(names.length - 1, 1);
+    }
+    return names;
+}
+function queryKey(uri, query) {
+    const data = {};
+    query.replace(/(?:^|&)([^&=]*)=?([^&]*)/g, function ($0, $1, $2) {
+        if ($1) {
+            data[$1] = $2;
+        }
+    });
+    return data;
+}
+
+const withEventListeners = typeof addEventListener === "function" &&
+    typeof removeEventListener === "function";
+const OFFLINE_EVENT_LISTENERS = [];
+if (withEventListeners) {
+    // within a ServiceWorker, any event handler for the 'offline' event must be added on the initial evaluation of the
+    // script, so we create one single event listener here which will forward the event to the socket instances
+    addEventListener("offline", () => {
+        OFFLINE_EVENT_LISTENERS.forEach((listener) => listener());
+    }, false);
+}
+/**
+ * This class provides a WebSocket-like interface to connect to an Engine.IO server. The connection will be established
+ * with one of the available low-level transports, like HTTP long-polling, WebSocket or WebTransport.
+ *
+ * This class comes without upgrade mechanism, which means that it will keep the first low-level transport that
+ * successfully establishes the connection.
+ *
+ * In order to allow tree-shaking, there are no transports included, that's why the `transports` option is mandatory.
+ *
+ * @example
+ * import { SocketWithoutUpgrade, WebSocket } from "engine.io-client";
+ *
+ * const socket = new SocketWithoutUpgrade({
+ *   transports: [WebSocket]
+ * });
+ *
+ * socket.on("open", () => {
+ *   socket.send("hello");
+ * });
+ *
+ * @see SocketWithUpgrade
+ * @see Socket
+ */
+class SocketWithoutUpgrade extends Emitter {
+    /**
+     * Socket constructor.
+     *
+     * @param {String|Object} uri - uri or options
+     * @param {Object} opts - options
+     */
+    constructor(uri, opts) {
+        super();
+        this.binaryType = defaultBinaryType;
+        this.writeBuffer = [];
+        this._prevBufferLen = 0;
+        this._pingInterval = -1;
+        this._pingTimeout = -1;
+        this._maxPayload = -1;
+        /**
+         * The expiration timestamp of the {@link _pingTimeoutTimer} object is tracked, in case the timer is throttled and the
+         * callback is not fired on time. This can happen for example when a laptop is suspended or when a phone is locked.
+         */
+        this._pingTimeoutTime = Infinity;
+        if (uri && "object" === typeof uri) {
+            opts = uri;
+            uri = null;
+        }
+        if (uri) {
+            const parsedUri = parse(uri);
+            opts.hostname = parsedUri.host;
+            opts.secure =
+                parsedUri.protocol === "https" || parsedUri.protocol === "wss";
+            opts.port = parsedUri.port;
+            if (parsedUri.query)
+                opts.query = parsedUri.query;
+        }
+        else if (opts.host) {
+            opts.hostname = parse(opts.host).host;
+        }
+        installTimerFunctions(this, opts);
+        this.secure =
+            null != opts.secure
+                ? opts.secure
+                : typeof location !== "undefined" && "https:" === location.protocol;
+        if (opts.hostname && !opts.port) {
+            // if no port is specified manually, use the protocol default
+            opts.port = this.secure ? "443" : "80";
+        }
+        this.hostname =
+            opts.hostname ||
+                (typeof location !== "undefined" ? location.hostname : "localhost");
+        this.port =
+            opts.port ||
+                (typeof location !== "undefined" && location.port
+                    ? location.port
+                    : this.secure
+                        ? "443"
+                        : "80");
+        this.transports = [];
+        this._transportsByName = {};
+        opts.transports.forEach((t) => {
+            const transportName = t.prototype.name;
+            this.transports.push(transportName);
+            this._transportsByName[transportName] = t;
+        });
+        this.opts = Object.assign({
+            path: "/engine.io",
+            agent: false,
+            withCredentials: false,
+            upgrade: true,
+            timestampParam: "t",
+            rememberUpgrade: false,
+            addTrailingSlash: true,
+            rejectUnauthorized: true,
+            perMessageDeflate: {
+                threshold: 1024,
+            },
+            transportOptions: {},
+            closeOnBeforeunload: false,
+        }, opts);
+        this.opts.path =
+            this.opts.path.replace(/\/$/, "") +
+                (this.opts.addTrailingSlash ? "/" : "");
+        if (typeof this.opts.query === "string") {
+            this.opts.query = decode(this.opts.query);
+        }
+        if (withEventListeners) {
+            if (this.opts.closeOnBeforeunload) {
+                // Firefox closes the connection when the "beforeunload" event is emitted but not Chrome. This event listener
+                // ensures every browser behaves the same (no "disconnect" event at the Socket.IO level when the page is
+                // closed/reloaded)
+                this._beforeunloadEventListener = () => {
+                    if (this.transport) {
+                        // silently close the transport
+                        this.transport.removeAllListeners();
+                        this.transport.close();
+                    }
+                };
+                addEventListener("beforeunload", this._beforeunloadEventListener, false);
+            }
+            if (this.hostname !== "localhost") {
+                this._offlineEventListener = () => {
+                    this._onClose("transport close", {
+                        description: "network connection lost",
+                    });
+                };
+                OFFLINE_EVENT_LISTENERS.push(this._offlineEventListener);
+            }
+        }
+        if (this.opts.withCredentials) {
+            this._cookieJar = createCookieJar();
+        }
+        this._open();
+    }
+    /**
+     * Creates transport of the given type.
+     *
+     * @param {String} name - transport name
+     * @return {Transport}
+     * @private
+     */
+    createTransport(name) {
+        const query = Object.assign({}, this.opts.query);
+        // append engine.io protocol identifier
+        query.EIO = protocol;
+        // transport name
+        query.transport = name;
+        // session id if we already have one
+        if (this.id)
+            query.sid = this.id;
+        const opts = Object.assign({}, this.opts, {
+            query,
+            socket: this,
+            hostname: this.hostname,
+            secure: this.secure,
+            port: this.port,
+        }, this.opts.transportOptions[name]);
+        return new this._transportsByName[name](opts);
+    }
+    /**
+     * Initializes transport to use and starts probe.
+     *
+     * @private
+     */
+    _open() {
+        if (this.transports.length === 0) {
+            // Emit error on next tick so it can be listened to
+            this.setTimeoutFn(() => {
+                this.emitReserved("error", "No transports available");
+            }, 0);
+            return;
+        }
+        const transportName = this.opts.rememberUpgrade &&
+            SocketWithoutUpgrade.priorWebsocketSuccess &&
+            this.transports.indexOf("websocket") !== -1
+            ? "websocket"
+            : this.transports[0];
+        this.readyState = "opening";
+        const transport = this.createTransport(transportName);
+        transport.open();
+        this.setTransport(transport);
+    }
+    /**
+     * Sets the current transport. Disables the existing one (if any).
+     *
+     * @private
+     */
+    setTransport(transport) {
+        if (this.transport) {
+            this.transport.removeAllListeners();
+        }
+        // set up transport
+        this.transport = transport;
+        // set up transport listeners
+        transport
+            .on("drain", this._onDrain.bind(this))
+            .on("packet", this._onPacket.bind(this))
+            .on("error", this._onError.bind(this))
+            .on("close", (reason) => this._onClose("transport close", reason));
+    }
+    /**
+     * Called when connection is deemed open.
+     *
+     * @private
+     */
+    onOpen() {
+        this.readyState = "open";
+        SocketWithoutUpgrade.priorWebsocketSuccess =
+            "websocket" === this.transport.name;
+        this.emitReserved("open");
+        this.flush();
+    }
+    /**
+     * Handles a packet.
+     *
+     * @private
+     */
+    _onPacket(packet) {
+        if ("opening" === this.readyState ||
+            "open" === this.readyState ||
+            "closing" === this.readyState) {
+            this.emitReserved("packet", packet);
+            // Socket is live - any packet counts
+            this.emitReserved("heartbeat");
+            switch (packet.type) {
+                case "open":
+                    this.onHandshake(JSON.parse(packet.data));
+                    break;
+                case "ping":
+                    this._sendPacket("pong");
+                    this.emitReserved("ping");
+                    this.emitReserved("pong");
+                    this._resetPingTimeout();
+                    break;
+                case "error":
+                    const err = new Error("server error");
+                    // @ts-ignore
+                    err.code = packet.data;
+                    this._onError(err);
+                    break;
+                case "message":
+                    this.emitReserved("data", packet.data);
+                    this.emitReserved("message", packet.data);
+                    break;
+            }
+        }
+    }
+    /**
+     * Called upon handshake completion.
+     *
+     * @param {Object} data - handshake obj
+     * @private
+     */
+    onHandshake(data) {
+        this.emitReserved("handshake", data);
+        this.id = data.sid;
+        this.transport.query.sid = data.sid;
+        this._pingInterval = data.pingInterval;
+        this._pingTimeout = data.pingTimeout;
+        this._maxPayload = data.maxPayload;
+        this.onOpen();
+        // In case open handler closes socket
+        if ("closed" === this.readyState)
+            return;
+        this._resetPingTimeout();
+    }
+    /**
+     * Sets and resets ping timeout timer based on server pings.
+     *
+     * @private
+     */
+    _resetPingTimeout() {
+        this.clearTimeoutFn(this._pingTimeoutTimer);
+        const delay = this._pingInterval + this._pingTimeout;
+        this._pingTimeoutTime = Date.now() + delay;
+        this._pingTimeoutTimer = this.setTimeoutFn(() => {
+            this._onClose("ping timeout");
+        }, delay);
+        if (this.opts.autoUnref) {
+            this._pingTimeoutTimer.unref();
+        }
+    }
+    /**
+     * Called on `drain` event
+     *
+     * @private
+     */
+    _onDrain() {
+        this.writeBuffer.splice(0, this._prevBufferLen);
+        // setting prevBufferLen = 0 is very important
+        // for example, when upgrading, upgrade packet is sent over,
+        // and a nonzero prevBufferLen could cause problems on `drain`
+        this._prevBufferLen = 0;
+        if (0 === this.writeBuffer.length) {
+            this.emitReserved("drain");
+        }
+        else {
+            this.flush();
+        }
+    }
+    /**
+     * Flush write buffers.
+     *
+     * @private
+     */
+    flush() {
+        if ("closed" !== this.readyState &&
+            this.transport.writable &&
+            !this.upgrading &&
+            this.writeBuffer.length) {
+            const packets = this._getWritablePackets();
+            this.transport.send(packets);
+            // keep track of current length of writeBuffer
+            // splice writeBuffer and callbackBuffer on `drain`
+            this._prevBufferLen = packets.length;
+            this.emitReserved("flush");
+        }
+    }
+    /**
+     * Ensure the encoded size of the writeBuffer is below the maxPayload value sent by the server (only for HTTP
+     * long-polling)
+     *
+     * @private
+     */
+    _getWritablePackets() {
+        const shouldCheckPayloadSize = this._maxPayload &&
+            this.transport.name === "polling" &&
+            this.writeBuffer.length > 1;
+        if (!shouldCheckPayloadSize) {
+            return this.writeBuffer;
+        }
+        let payloadSize = 1; // first packet type
+        for (let i = 0; i < this.writeBuffer.length; i++) {
+            const data = this.writeBuffer[i].data;
+            if (data) {
+                payloadSize += byteLength(data);
+            }
+            if (i > 0 && payloadSize > this._maxPayload) {
+                return this.writeBuffer.slice(0, i);
+            }
+            payloadSize += 2; // separator + packet type
+        }
+        return this.writeBuffer;
+    }
+    /**
+     * Checks whether the heartbeat timer has expired but the socket has not yet been notified.
+     *
+     * Note: this method is private for now because it does not really fit the WebSocket API, but if we put it in the
+     * `write()` method then the message would not be buffered by the Socket.IO client.
+     *
+     * @return {boolean}
+     * @private
+     */
+    /* private */ _hasPingExpired() {
+        if (!this._pingTimeoutTime)
+            return true;
+        const hasExpired = Date.now() > this._pingTimeoutTime;
+        if (hasExpired) {
+            this._pingTimeoutTime = 0;
+            nextTick(() => {
+                this._onClose("ping timeout");
+            }, this.setTimeoutFn);
+        }
+        return hasExpired;
+    }
+    /**
+     * Sends a message.
+     *
+     * @param {String} msg - message.
+     * @param {Object} options.
+     * @param {Function} fn - callback function.
+     * @return {Socket} for chaining.
+     */
+    write(msg, options, fn) {
+        this._sendPacket("message", msg, options, fn);
+        return this;
+    }
+    /**
+     * Sends a message. Alias of {@link Socket#write}.
+     *
+     * @param {String} msg - message.
+     * @param {Object} options.
+     * @param {Function} fn - callback function.
+     * @return {Socket} for chaining.
+     */
+    send(msg, options, fn) {
+        this._sendPacket("message", msg, options, fn);
+        return this;
+    }
+    /**
+     * Sends a packet.
+     *
+     * @param {String} type - packet type.
+     * @param {String} data.
+     * @param {Object} options.
+     * @param {Function} fn - callback function.
+     * @private
+     */
+    _sendPacket(type, data, options, fn) {
+        if ("function" === typeof data) {
+            fn = data;
+            data = undefined;
+        }
+        if ("function" === typeof options) {
+            fn = options;
+            options = null;
+        }
+        if ("closing" === this.readyState || "closed" === this.readyState) {
+            return;
+        }
+        options = options || {};
+        options.compress = false !== options.compress;
+        const packet = {
+            type: type,
+            data: data,
+            options: options,
+        };
+        this.emitReserved("packetCreate", packet);
+        this.writeBuffer.push(packet);
+        if (fn)
+            this.once("flush", fn);
+        this.flush();
+    }
+    /**
+     * Closes the connection.
+     */
+    close() {
+        const close = () => {
+            this._onClose("forced close");
+            this.transport.close();
+        };
+        const cleanupAndClose = () => {
+            this.off("upgrade", cleanupAndClose);
+            this.off("upgradeError", cleanupAndClose);
+            close();
+        };
+        const waitForUpgrade = () => {
+            // wait for upgrade to finish since we can't send packets while pausing a transport
+            this.once("upgrade", cleanupAndClose);
+            this.once("upgradeError", cleanupAndClose);
+        };
+        if ("opening" === this.readyState || "open" === this.readyState) {
+            this.readyState = "closing";
+            if (this.writeBuffer.length) {
+                this.once("drain", () => {
+                    if (this.upgrading) {
+                        waitForUpgrade();
+                    }
+                    else {
+                        close();
+                    }
+                });
+            }
+            else if (this.upgrading) {
+                waitForUpgrade();
+            }
+            else {
+                close();
+            }
+        }
+        return this;
+    }
+    /**
+     * Called upon transport error
+     *
+     * @private
+     */
+    _onError(err) {
+        SocketWithoutUpgrade.priorWebsocketSuccess = false;
+        if (this.opts.tryAllTransports &&
+            this.transports.length > 1 &&
+            this.readyState === "opening") {
+            this.transports.shift();
+            return this._open();
+        }
+        this.emitReserved("error", err);
+        this._onClose("transport error", err);
+    }
+    /**
+     * Called upon transport close.
+     *
+     * @private
+     */
+    _onClose(reason, description) {
+        if ("opening" === this.readyState ||
+            "open" === this.readyState ||
+            "closing" === this.readyState) {
+            // clear timers
+            this.clearTimeoutFn(this._pingTimeoutTimer);
+            // stop event from firing again for transport
+            this.transport.removeAllListeners("close");
+            // ensure transport won't stay open
+            this.transport.close();
+            // ignore further transport communication
+            this.transport.removeAllListeners();
+            if (withEventListeners) {
+                if (this._beforeunloadEventListener) {
+                    removeEventListener("beforeunload", this._beforeunloadEventListener, false);
+                }
+                if (this._offlineEventListener) {
+                    const i = OFFLINE_EVENT_LISTENERS.indexOf(this._offlineEventListener);
+                    if (i !== -1) {
+                        OFFLINE_EVENT_LISTENERS.splice(i, 1);
+                    }
+                }
+            }
+            // set ready state
+            this.readyState = "closed";
+            // clear session id
+            this.id = null;
+            // emit close event
+            this.emitReserved("close", reason, description);
+            // clean buffers after, so users can still
+            // grab the buffers on `close` event
+            this.writeBuffer = [];
+            this._prevBufferLen = 0;
+        }
+    }
+}
+SocketWithoutUpgrade.protocol = protocol;
+/**
+ * This class provides a WebSocket-like interface to connect to an Engine.IO server. The connection will be established
+ * with one of the available low-level transports, like HTTP long-polling, WebSocket or WebTransport.
+ *
+ * This class comes with an upgrade mechanism, which means that once the connection is established with the first
+ * low-level transport, it will try to upgrade to a better transport.
+ *
+ * In order to allow tree-shaking, there are no transports included, that's why the `transports` option is mandatory.
+ *
+ * @example
+ * import { SocketWithUpgrade, WebSocket } from "engine.io-client";
+ *
+ * const socket = new SocketWithUpgrade({
+ *   transports: [WebSocket]
+ * });
+ *
+ * socket.on("open", () => {
+ *   socket.send("hello");
+ * });
+ *
+ * @see SocketWithoutUpgrade
+ * @see Socket
+ */
+class SocketWithUpgrade extends SocketWithoutUpgrade {
+    constructor() {
+        super(...arguments);
+        this._upgrades = [];
+    }
+    onOpen() {
+        super.onOpen();
+        if ("open" === this.readyState && this.opts.upgrade) {
+            for (let i = 0; i < this._upgrades.length; i++) {
+                this._probe(this._upgrades[i]);
+            }
+        }
+    }
+    /**
+     * Probes a transport.
+     *
+     * @param {String} name - transport name
+     * @private
+     */
+    _probe(name) {
+        let transport = this.createTransport(name);
+        let failed = false;
+        SocketWithoutUpgrade.priorWebsocketSuccess = false;
+        const onTransportOpen = () => {
+            if (failed)
+                return;
+            transport.send([{ type: "ping", data: "probe" }]);
+            transport.once("packet", (msg) => {
+                if (failed)
+                    return;
+                if ("pong" === msg.type && "probe" === msg.data) {
+                    this.upgrading = true;
+                    this.emitReserved("upgrading", transport);
+                    if (!transport)
+                        return;
+                    SocketWithoutUpgrade.priorWebsocketSuccess =
+                        "websocket" === transport.name;
+                    this.transport.pause(() => {
+                        if (failed)
+                            return;
+                        if ("closed" === this.readyState)
+                            return;
+                        cleanup();
+                        this.setTransport(transport);
+                        transport.send([{ type: "upgrade" }]);
+                        this.emitReserved("upgrade", transport);
+                        transport = null;
+                        this.upgrading = false;
+                        this.flush();
+                    });
+                }
+                else {
+                    const err = new Error("probe error");
+                    // @ts-ignore
+                    err.transport = transport.name;
+                    this.emitReserved("upgradeError", err);
+                }
+            });
+        };
+        function freezeTransport() {
+            if (failed)
+                return;
+            // Any callback called by transport should be ignored since now
+            failed = true;
+            cleanup();
+            transport.close();
+            transport = null;
+        }
+        // Handle any error that happens while probing
+        const onerror = (err) => {
+            const error = new Error("probe error: " + err);
+            // @ts-ignore
+            error.transport = transport.name;
+            freezeTransport();
+            this.emitReserved("upgradeError", error);
+        };
+        function onTransportClose() {
+            onerror("transport closed");
+        }
+        // When the socket is closed while we're probing
+        function onclose() {
+            onerror("socket closed");
+        }
+        // When the socket is upgraded while we're probing
+        function onupgrade(to) {
+            if (transport && to.name !== transport.name) {
+                freezeTransport();
+            }
+        }
+        // Remove all listeners on the transport and on self
+        const cleanup = () => {
+            transport.removeListener("open", onTransportOpen);
+            transport.removeListener("error", onerror);
+            transport.removeListener("close", onTransportClose);
+            this.off("close", onclose);
+            this.off("upgrading", onupgrade);
+        };
+        transport.once("open", onTransportOpen);
+        transport.once("error", onerror);
+        transport.once("close", onTransportClose);
+        this.once("close", onclose);
+        this.once("upgrading", onupgrade);
+        if (this._upgrades.indexOf("webtransport") !== -1 &&
+            name !== "webtransport") {
+            // favor WebTransport
+            this.setTimeoutFn(() => {
+                if (!failed) {
+                    transport.open();
+                }
+            }, 200);
+        }
+        else {
+            transport.open();
+        }
+    }
+    onHandshake(data) {
+        this._upgrades = this._filterUpgrades(data.upgrades);
+        super.onHandshake(data);
+    }
+    /**
+     * Filters upgrades, returning only those matching client transports.
+     *
+     * @param {Array} upgrades - server upgrades
+     * @private
+     */
+    _filterUpgrades(upgrades) {
+        const filteredUpgrades = [];
+        for (let i = 0; i < upgrades.length; i++) {
+            if (~this.transports.indexOf(upgrades[i]))
+                filteredUpgrades.push(upgrades[i]);
+        }
+        return filteredUpgrades;
+    }
+}
+/**
+ * This class provides a WebSocket-like interface to connect to an Engine.IO server. The connection will be established
+ * with one of the available low-level transports, like HTTP long-polling, WebSocket or WebTransport.
+ *
+ * This class comes with an upgrade mechanism, which means that once the connection is established with the first
+ * low-level transport, it will try to upgrade to a better transport.
+ *
+ * @example
+ * import { Socket } from "engine.io-client";
+ *
+ * const socket = new Socket();
+ *
+ * socket.on("open", () => {
+ *   socket.send("hello");
+ * });
+ *
+ * @see SocketWithoutUpgrade
+ * @see SocketWithUpgrade
+ */
+let Socket$1 = class Socket extends SocketWithUpgrade {
+    constructor(uri, opts = {}) {
+        const isOptionsOnly = typeof uri === "object";
+        const o = isOptionsOnly ? { ...uri } : { ...opts };
+        if (!o.transports ||
+            (o.transports && typeof o.transports[0] === "string")) {
+            o.transports = (o.transports || ["polling", "websocket", "webtransport"])
+                .map((transportName) => transports[transportName])
+                .filter((t) => !!t);
+        }
+        super(isOptionsOnly ? o : uri, o);
+    }
+};
+
+/**
+ * URL parser.
+ *
+ * @param uri - url
+ * @param path - the request path of the connection
+ * @param loc - An object meant to mimic window.location.
+ *        Defaults to window.location.
+ * @public
+ */
+function url(uri, path = "", loc) {
+    let obj = uri;
+    // default to window.location
+    loc = loc || (typeof location !== "undefined" && location);
+    if (null == uri)
+        uri = loc.protocol + "//" + loc.host;
+    // relative path support
+    if (typeof uri === "string") {
+        if ("/" === uri.charAt(0)) {
+            if ("/" === uri.charAt(1)) {
+                uri = loc.protocol + uri;
+            }
+            else {
+                uri = loc.host + uri;
+            }
+        }
+        if (!/^(https?|wss?):\/\//.test(uri)) {
+            if ("undefined" !== typeof loc) {
+                uri = loc.protocol + "//" + uri;
+            }
+            else {
+                uri = "https://" + uri;
+            }
+        }
+        // parse
+        obj = parse(uri);
+    }
+    // make sure we treat `localhost:80` and `localhost` equally
+    if (!obj.port) {
+        if (/^(http|ws)$/.test(obj.protocol)) {
+            obj.port = "80";
+        }
+        else if (/^(http|ws)s$/.test(obj.protocol)) {
+            obj.port = "443";
+        }
+    }
+    obj.path = obj.path || "/";
+    const ipv6 = obj.host.indexOf(":") !== -1;
+    const host = ipv6 ? "[" + obj.host + "]" : obj.host;
+    // define unique id
+    obj.id = obj.protocol + "://" + host + ":" + obj.port + path;
+    // define href
+    obj.href =
+        obj.protocol +
+            "://" +
+            host +
+            (loc && loc.port === obj.port ? "" : ":" + obj.port);
+    return obj;
+}
+
+const withNativeArrayBuffer = typeof ArrayBuffer === "function";
+const isView = (obj) => {
+    return typeof ArrayBuffer.isView === "function"
+        ? ArrayBuffer.isView(obj)
+        : obj.buffer instanceof ArrayBuffer;
+};
+const toString = Object.prototype.toString;
+const withNativeBlob = typeof Blob === "function" ||
+    (typeof Blob !== "undefined" &&
+        toString.call(Blob) === "[object BlobConstructor]");
+const withNativeFile = typeof File === "function" ||
+    (typeof File !== "undefined" &&
+        toString.call(File) === "[object FileConstructor]");
+/**
+ * Returns true if obj is a Buffer, an ArrayBuffer, a Blob or a File.
+ *
+ * @private
+ */
+function isBinary(obj) {
+    return ((withNativeArrayBuffer && (obj instanceof ArrayBuffer || isView(obj))) ||
+        (withNativeBlob && obj instanceof Blob) ||
+        (withNativeFile && obj instanceof File));
+}
+function hasBinary(obj, toJSON) {
+    if (!obj || typeof obj !== "object") {
+        return false;
+    }
+    if (Array.isArray(obj)) {
+        for (let i = 0, l = obj.length; i < l; i++) {
+            if (hasBinary(obj[i])) {
+                return true;
+            }
+        }
+        return false;
+    }
+    if (isBinary(obj)) {
+        return true;
+    }
+    if (obj.toJSON &&
+        typeof obj.toJSON === "function" &&
+        arguments.length === 1) {
+        return hasBinary(obj.toJSON(), true);
+    }
+    for (const key in obj) {
+        if (Object.prototype.hasOwnProperty.call(obj, key) && hasBinary(obj[key])) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * Replaces every Buffer | ArrayBuffer | Blob | File in packet with a numbered placeholder.
+ *
+ * @param {Object} packet - socket.io event packet
+ * @return {Object} with deconstructed packet and list of buffers
+ * @public
+ */
+function deconstructPacket(packet) {
+    const buffers = [];
+    const packetData = packet.data;
+    const pack = packet;
+    pack.data = _deconstructPacket(packetData, buffers);
+    pack.attachments = buffers.length; // number of binary 'attachments'
+    return { packet: pack, buffers: buffers };
+}
+function _deconstructPacket(data, buffers) {
+    if (!data)
+        return data;
+    if (isBinary(data)) {
+        const placeholder = { _placeholder: true, num: buffers.length };
+        buffers.push(data);
+        return placeholder;
+    }
+    else if (Array.isArray(data)) {
+        const newData = new Array(data.length);
+        for (let i = 0; i < data.length; i++) {
+            newData[i] = _deconstructPacket(data[i], buffers);
+        }
+        return newData;
+    }
+    else if (typeof data === "object" && !(data instanceof Date)) {
+        const newData = {};
+        for (const key in data) {
+            if (Object.prototype.hasOwnProperty.call(data, key)) {
+                newData[key] = _deconstructPacket(data[key], buffers);
+            }
+        }
+        return newData;
+    }
+    return data;
+}
+/**
+ * Reconstructs a binary packet from its placeholder packet and buffers
+ *
+ * @param {Object} packet - event packet with placeholders
+ * @param {Array} buffers - binary buffers to put in placeholder positions
+ * @return {Object} reconstructed packet
+ * @public
+ */
+function reconstructPacket(packet, buffers) {
+    packet.data = _reconstructPacket(packet.data, buffers);
+    delete packet.attachments; // no longer useful
+    return packet;
+}
+function _reconstructPacket(data, buffers) {
+    if (!data)
+        return data;
+    if (data && data._placeholder === true) {
+        const isIndexValid = typeof data.num === "number" &&
+            data.num >= 0 &&
+            data.num < buffers.length;
+        if (isIndexValid) {
+            return buffers[data.num]; // appropriate buffer (should be natural order anyway)
+        }
+        else {
+            throw new Error("illegal attachments");
+        }
+    }
+    else if (Array.isArray(data)) {
+        for (let i = 0; i < data.length; i++) {
+            data[i] = _reconstructPacket(data[i], buffers);
+        }
+    }
+    else if (typeof data === "object") {
+        for (const key in data) {
+            if (Object.prototype.hasOwnProperty.call(data, key)) {
+                data[key] = _reconstructPacket(data[key], buffers);
+            }
+        }
+    }
+    return data;
+}
+
+/**
+ * These strings must not be used as event names, as they have a special meaning.
+ */
+const RESERVED_EVENTS$1 = [
+    "connect", // used on the client side
+    "connect_error", // used on the client side
+    "disconnect", // used on both sides
+    "disconnecting", // used on the server side
+    "newListener", // used by the Node.js EventEmitter
+    "removeListener", // used by the Node.js EventEmitter
+];
+var PacketType;
+(function (PacketType) {
+    PacketType[PacketType["CONNECT"] = 0] = "CONNECT";
+    PacketType[PacketType["DISCONNECT"] = 1] = "DISCONNECT";
+    PacketType[PacketType["EVENT"] = 2] = "EVENT";
+    PacketType[PacketType["ACK"] = 3] = "ACK";
+    PacketType[PacketType["CONNECT_ERROR"] = 4] = "CONNECT_ERROR";
+    PacketType[PacketType["BINARY_EVENT"] = 5] = "BINARY_EVENT";
+    PacketType[PacketType["BINARY_ACK"] = 6] = "BINARY_ACK";
+})(PacketType || (PacketType = {}));
+/**
+ * A socket.io Encoder instance
+ */
+class Encoder {
+    /**
+     * Encoder constructor
+     *
+     * @param {function} replacer - custom replacer to pass down to JSON.parse
+     */
+    constructor(replacer) {
+        this.replacer = replacer;
+    }
+    /**
+     * Encode a packet as a single string if non-binary, or as a
+     * buffer sequence, depending on packet type.
+     *
+     * @param {Object} obj - packet object
+     */
+    encode(obj) {
+        if (obj.type === PacketType.EVENT || obj.type === PacketType.ACK) {
+            if (hasBinary(obj)) {
+                return this.encodeAsBinary({
+                    type: obj.type === PacketType.EVENT
+                        ? PacketType.BINARY_EVENT
+                        : PacketType.BINARY_ACK,
+                    nsp: obj.nsp,
+                    data: obj.data,
+                    id: obj.id,
+                });
+            }
+        }
+        return [this.encodeAsString(obj)];
+    }
+    /**
+     * Encode packet as string.
+     */
+    encodeAsString(obj) {
+        // first is type
+        let str = "" + obj.type;
+        // attachments if we have them
+        if (obj.type === PacketType.BINARY_EVENT ||
+            obj.type === PacketType.BINARY_ACK) {
+            str += obj.attachments + "-";
+        }
+        // if we have a namespace other than `/`
+        // we append it followed by a comma `,`
+        if (obj.nsp && "/" !== obj.nsp) {
+            str += obj.nsp + ",";
+        }
+        // immediately followed by the id
+        if (null != obj.id) {
+            str += obj.id;
+        }
+        // json data
+        if (null != obj.data) {
+            str += JSON.stringify(obj.data, this.replacer);
+        }
+        return str;
+    }
+    /**
+     * Encode packet as 'buffer sequence' by removing blobs, and
+     * deconstructing packet into object with placeholders and
+     * a list of buffers.
+     */
+    encodeAsBinary(obj) {
+        const deconstruction = deconstructPacket(obj);
+        const pack = this.encodeAsString(deconstruction.packet);
+        const buffers = deconstruction.buffers;
+        buffers.unshift(pack); // add packet info to beginning of data list
+        return buffers; // write all the buffers
+    }
+}
+/**
+ * A socket.io Decoder instance
+ *
+ * @return {Object} decoder
+ */
+class Decoder extends Emitter {
+    /**
+     * Decoder constructor
+     */
+    constructor(opts) {
+        super();
+        this.opts = Object.assign({
+            reviver: undefined,
+            maxAttachments: 10,
+        }, typeof opts === "function" ? { reviver: opts } : opts);
+    }
+    /**
+     * Decodes an encoded packet string into packet JSON.
+     *
+     * @param {String} obj - encoded packet
+     */
+    add(obj) {
+        let packet;
+        if (typeof obj === "string") {
+            if (this.reconstructor) {
+                throw new Error("got plaintext data when reconstructing a packet");
+            }
+            packet = this.decodeString(obj);
+            const isBinaryEvent = packet.type === PacketType.BINARY_EVENT;
+            if (isBinaryEvent || packet.type === PacketType.BINARY_ACK) {
+                packet.type = isBinaryEvent ? PacketType.EVENT : PacketType.ACK;
+                // binary packet's json
+                this.reconstructor = new BinaryReconstructor(packet);
+                // no attachments, labeled binary but no binary data to follow
+                if (packet.attachments === 0) {
+                    super.emitReserved("decoded", packet);
+                }
+            }
+            else {
+                // non-binary full packet
+                super.emitReserved("decoded", packet);
+            }
+        }
+        else if (isBinary(obj) || obj.base64) {
+            // raw binary data
+            if (!this.reconstructor) {
+                throw new Error("got binary data when not reconstructing a packet");
+            }
+            else {
+                packet = this.reconstructor.takeBinaryData(obj);
+                if (packet) {
+                    // received final buffer
+                    this.reconstructor = null;
+                    super.emitReserved("decoded", packet);
+                }
+            }
+        }
+        else {
+            throw new Error("Unknown type: " + obj);
+        }
+    }
+    /**
+     * Decode a packet String (JSON data)
+     *
+     * @param {String} str
+     * @return {Object} packet
+     */
+    decodeString(str) {
+        let i = 0;
+        // look up type
+        const p = {
+            type: Number(str.charAt(0)),
+        };
+        if (PacketType[p.type] === undefined) {
+            throw new Error("unknown packet type " + p.type);
+        }
+        // look up attachments if type binary
+        if (p.type === PacketType.BINARY_EVENT ||
+            p.type === PacketType.BINARY_ACK) {
+            const start = i + 1;
+            while (str.charAt(++i) !== "-" && i != str.length) { }
+            const buf = str.substring(start, i);
+            if (buf != Number(buf) || str.charAt(i) !== "-") {
+                throw new Error("Illegal attachments");
+            }
+            const n = Number(buf);
+            if (!isInteger(n) || n < 0) {
+                throw new Error("Illegal attachments");
+            }
+            else if (n > this.opts.maxAttachments) {
+                throw new Error("too many attachments");
+            }
+            p.attachments = n;
+        }
+        // look up namespace (if any)
+        if ("/" === str.charAt(i + 1)) {
+            const start = i + 1;
+            while (++i) {
+                const c = str.charAt(i);
+                if ("," === c)
+                    break;
+                if (i === str.length)
+                    break;
+            }
+            p.nsp = str.substring(start, i);
+        }
+        else {
+            p.nsp = "/";
+        }
+        // look up id
+        const next = str.charAt(i + 1);
+        if ("" !== next && Number(next) == next) {
+            const start = i + 1;
+            while (++i) {
+                const c = str.charAt(i);
+                if (null == c || Number(c) != c) {
+                    --i;
+                    break;
+                }
+                if (i === str.length)
+                    break;
+            }
+            p.id = Number(str.substring(start, i + 1));
+        }
+        // look up json data
+        if (str.charAt(++i)) {
+            const payload = this.tryParse(str.substr(i));
+            if (Decoder.isPayloadValid(p.type, payload)) {
+                p.data = payload;
+            }
+            else {
+                throw new Error("invalid payload");
+            }
+        }
+        return p;
+    }
+    tryParse(str) {
+        try {
+            return JSON.parse(str, this.opts.reviver);
+        }
+        catch (e) {
+            return false;
+        }
+    }
+    static isPayloadValid(type, payload) {
+        switch (type) {
+            case PacketType.CONNECT:
+                return isObject(payload);
+            case PacketType.DISCONNECT:
+                return payload === undefined;
+            case PacketType.CONNECT_ERROR:
+                return typeof payload === "string" || isObject(payload);
+            case PacketType.EVENT:
+            case PacketType.BINARY_EVENT:
+                return (Array.isArray(payload) &&
+                    (typeof payload[0] === "number" ||
+                        (typeof payload[0] === "string" &&
+                            RESERVED_EVENTS$1.indexOf(payload[0]) === -1)));
+            case PacketType.ACK:
+            case PacketType.BINARY_ACK:
+                return Array.isArray(payload);
+        }
+    }
+    /**
+     * Deallocates a parser's resources
+     */
+    destroy() {
+        if (this.reconstructor) {
+            this.reconstructor.finishedReconstruction();
+            this.reconstructor = null;
+        }
+    }
+}
+/**
+ * A manager of a binary event's 'buffer sequence'. Should
+ * be constructed whenever a packet of type BINARY_EVENT is
+ * decoded.
+ *
+ * @param {Object} packet
+ * @return {BinaryReconstructor} initialized reconstructor
+ */
+class BinaryReconstructor {
+    constructor(packet) {
+        this.packet = packet;
+        this.buffers = [];
+        this.reconPack = packet;
+    }
+    /**
+     * Method to be called when binary data received from connection
+     * after a BINARY_EVENT packet.
+     *
+     * @param {Buffer | ArrayBuffer} binData - the raw binary data received
+     * @return {null | Object} returns null if more binary data is expected or
+     *   a reconstructed packet object if all buffers have been received.
+     */
+    takeBinaryData(binData) {
+        this.buffers.push(binData);
+        if (this.buffers.length === this.reconPack.attachments) {
+            // done with buffer list
+            const packet = reconstructPacket(this.reconPack, this.buffers);
+            this.finishedReconstruction();
+            return packet;
+        }
+        return null;
+    }
+    /**
+     * Cleans up binary packet reconstruction variables.
+     */
+    finishedReconstruction() {
+        this.reconPack = null;
+        this.buffers = [];
+    }
+}
+// see https://caniuse.com/mdn-javascript_builtins_number_isinteger
+const isInteger = Number.isInteger ||
+    function (value) {
+        return (typeof value === "number" &&
+            isFinite(value) &&
+            Math.floor(value) === value);
+    };
+// see https://stackoverflow.com/questions/8511281/check-if-a-value-is-an-object-in-javascript
+function isObject(value) {
+    return Object.prototype.toString.call(value) === "[object Object]";
+}
+
+const parser = /*#__PURE__*/Object.freeze(/*#__PURE__*/Object.defineProperty({
+    __proto__: null,
+    Decoder,
+    Encoder,
+    get PacketType () { return PacketType; }
+}, Symbol.toStringTag, { value: 'Module' }));
+
+function on(obj, ev, fn) {
+    obj.on(ev, fn);
+    return function subDestroy() {
+        obj.off(ev, fn);
+    };
+}
+
+/**
+ * Internal events.
+ * These events can't be emitted by the user.
+ */
+const RESERVED_EVENTS = Object.freeze({
+    connect: 1,
+    connect_error: 1,
+    disconnect: 1,
+    disconnecting: 1,
+    // EventEmitter reserved events: https://nodejs.org/api/events.html#events_event_newlistener
+    newListener: 1,
+    removeListener: 1,
+});
+/**
+ * A Socket is the fundamental class for interacting with the server.
+ *
+ * A Socket belongs to a certain Namespace (by default /) and uses an underlying {@link Manager} to communicate.
+ *
+ * @example
+ * const socket = io();
+ *
+ * socket.on("connect", () => {
+ *   console.log("connected");
+ * });
+ *
+ * // send an event to the server
+ * socket.emit("foo", "bar");
+ *
+ * socket.on("foobar", () => {
+ *   // an event was received from the server
+ * });
+ *
+ * // upon disconnection
+ * socket.on("disconnect", (reason) => {
+ *   console.log(`disconnected due to ${reason}`);
+ * });
+ */
+class Socket extends Emitter {
+    /**
+     * `Socket` constructor.
+     */
+    constructor(io, nsp, opts) {
+        super();
+        /**
+         * Whether the socket is currently connected to the server.
+         *
+         * @example
+         * const socket = io();
+         *
+         * socket.on("connect", () => {
+         *   console.log(socket.connected); // true
+         * });
+         *
+         * socket.on("disconnect", () => {
+         *   console.log(socket.connected); // false
+         * });
+         */
+        this.connected = false;
+        /**
+         * Whether the connection state was recovered after a temporary disconnection. In that case, any missed packets will
+         * be transmitted by the server.
+         */
+        this.recovered = false;
+        /**
+         * Buffer for packets received before the CONNECT packet
+         */
+        this.receiveBuffer = [];
+        /**
+         * Buffer for packets that will be sent once the socket is connected
+         */
+        this.sendBuffer = [];
+        /**
+         * The queue of packets to be sent with retry in case of failure.
+         *
+         * Packets are sent one by one, each waiting for the server acknowledgement, in order to guarantee the delivery order.
+         * @private
+         */
+        this._queue = [];
+        /**
+         * A sequence to generate the ID of the {@link QueuedPacket}.
+         * @private
+         */
+        this._queueSeq = 0;
+        this.ids = 0;
+        /**
+         * A map containing acknowledgement handlers.
+         *
+         * The `withError` attribute is used to differentiate handlers that accept an error as first argument:
+         *
+         * - `socket.emit("test", (err, value) => { ... })` with `ackTimeout` option
+         * - `socket.timeout(5000).emit("test", (err, value) => { ... })`
+         * - `const value = await socket.emitWithAck("test")`
+         *
+         * From those that don't:
+         *
+         * - `socket.emit("test", (value) => { ... });`
+         *
+         * In the first case, the handlers will be called with an error when:
+         *
+         * - the timeout is reached
+         * - the socket gets disconnected
+         *
+         * In the second case, the handlers will be simply discarded upon disconnection, since the client will never receive
+         * an acknowledgement from the server.
+         *
+         * @private
+         */
+        this.acks = {};
+        this.flags = {};
+        this.io = io;
+        this.nsp = nsp;
+        if (opts && opts.auth) {
+            this.auth = opts.auth;
+        }
+        this._opts = Object.assign({}, opts);
+        if (this.io._autoConnect)
+            this.open();
+    }
+    /**
+     * Whether the socket is currently disconnected
+     *
+     * @example
+     * const socket = io();
+     *
+     * socket.on("connect", () => {
+     *   console.log(socket.disconnected); // false
+     * });
+     *
+     * socket.on("disconnect", () => {
+     *   console.log(socket.disconnected); // true
+     * });
+     */
+    get disconnected() {
+        return !this.connected;
+    }
+    /**
+     * Subscribe to open, close and packet events
+     *
+     * @private
+     */
+    subEvents() {
+        if (this.subs)
+            return;
+        const io = this.io;
+        this.subs = [
+            on(io, "open", this.onopen.bind(this)),
+            on(io, "packet", this.onpacket.bind(this)),
+            on(io, "error", this.onerror.bind(this)),
+            on(io, "close", this.onclose.bind(this)),
+        ];
+    }
+    /**
+     * Whether the Socket will try to reconnect when its Manager connects or reconnects.
+     *
+     * @example
+     * const socket = io();
+     *
+     * console.log(socket.active); // true
+     *
+     * socket.on("disconnect", (reason) => {
+     *   if (reason === "io server disconnect") {
+     *     // the disconnection was initiated by the server, you need to manually reconnect
+     *     console.log(socket.active); // false
+     *   }
+     *   // else the socket will automatically try to reconnect
+     *   console.log(socket.active); // true
+     * });
+     */
+    get active() {
+        return !!this.subs;
+    }
+    /**
+     * "Opens" the socket.
+     *
+     * @example
+     * const socket = io({
+     *   autoConnect: false
+     * });
+     *
+     * socket.connect();
+     */
+    connect() {
+        if (this.connected)
+            return this;
+        this.subEvents();
+        if (!this.io["_reconnecting"])
+            this.io.open(); // ensure open
+        if ("open" === this.io._readyState)
+            this.onopen();
+        return this;
+    }
+    /**
+     * Alias for {@link connect()}.
+     */
+    open() {
+        return this.connect();
+    }
+    /**
+     * Sends a `message` event.
+     *
+     * This method mimics the WebSocket.send() method.
+     *
+     * @see https://developer.mozilla.org/en-US/docs/Web/API/WebSocket/send
+     *
+     * @example
+     * socket.send("hello");
+     *
+     * // this is equivalent to
+     * socket.emit("message", "hello");
+     *
+     * @return self
+     */
+    send(...args) {
+        args.unshift("message");
+        this.emit.apply(this, args);
+        return this;
+    }
+    /**
+     * Override `emit`.
+     * If the event is in `events`, it's emitted normally.
+     *
+     * @example
+     * socket.emit("hello", "world");
+     *
+     * // all serializable datastructures are supported (no need to call JSON.stringify)
+     * socket.emit("hello", 1, "2", { 3: ["4"], 5: Uint8Array.from([6]) });
+     *
+     * // with an acknowledgement from the server
+     * socket.emit("hello", "world", (val) => {
+     *   // ...
+     * });
+     *
+     * @return self
+     */
+    emit(ev, ...args) {
+        var _a, _b, _c;
+        if (RESERVED_EVENTS.hasOwnProperty(ev)) {
+            throw new Error('"' + ev.toString() + '" is a reserved event name');
+        }
+        args.unshift(ev);
+        if (this._opts.retries && !this.flags.fromQueue && !this.flags.volatile) {
+            this._addToQueue(args);
+            return this;
+        }
+        const packet = {
+            type: PacketType.EVENT,
+            data: args,
+        };
+        packet.options = {};
+        packet.options.compress = this.flags.compress !== false;
+        // event ack callback
+        if ("function" === typeof args[args.length - 1]) {
+            const id = this.ids++;
+            const ack = args.pop();
+            this._registerAckCallback(id, ack);
+            packet.id = id;
+        }
+        const isTransportWritable = (_b = (_a = this.io.engine) === null || _a === void 0 ? void 0 : _a.transport) === null || _b === void 0 ? void 0 : _b.writable;
+        const isConnected = this.connected && !((_c = this.io.engine) === null || _c === void 0 ? void 0 : _c._hasPingExpired());
+        const discardPacket = this.flags.volatile && !isTransportWritable;
+        if (discardPacket) ;
+        else if (isConnected) {
+            this.notifyOutgoingListeners(packet);
+            this.packet(packet);
+        }
+        else {
+            this.sendBuffer.push(packet);
+        }
+        this.flags = {};
+        return this;
+    }
+    /**
+     * @private
+     */
+    _registerAckCallback(id, ack) {
+        var _a;
+        const timeout = (_a = this.flags.timeout) !== null && _a !== void 0 ? _a : this._opts.ackTimeout;
+        if (timeout === undefined) {
+            this.acks[id] = ack;
+            return;
+        }
+        // @ts-ignore
+        const timer = this.io.setTimeoutFn(() => {
+            delete this.acks[id];
+            for (let i = 0; i < this.sendBuffer.length; i++) {
+                if (this.sendBuffer[i].id === id) {
+                    this.sendBuffer.splice(i, 1);
+                }
+            }
+            ack.call(this, new Error("operation has timed out"));
+        }, timeout);
+        const fn = (...args) => {
+            // @ts-ignore
+            this.io.clearTimeoutFn(timer);
+            ack.apply(this, args);
+        };
+        fn.withError = true;
+        this.acks[id] = fn;
+    }
+    /**
+     * Emits an event and waits for an acknowledgement
+     *
+     * @example
+     * // without timeout
+     * const response = await socket.emitWithAck("hello", "world");
+     *
+     * // with a specific timeout
+     * try {
+     *   const response = await socket.timeout(1000).emitWithAck("hello", "world");
+     * } catch (err) {
+     *   // the server did not acknowledge the event in the given delay
+     * }
+     *
+     * @return a Promise that will be fulfilled when the server acknowledges the event
+     */
+    emitWithAck(ev, ...args) {
+        return new Promise((resolve, reject) => {
+            const fn = (arg1, arg2) => {
+                return arg1 ? reject(arg1) : resolve(arg2);
+            };
+            fn.withError = true;
+            args.push(fn);
+            this.emit(ev, ...args);
+        });
+    }
+    /**
+     * Add the packet to the queue.
+     * @param args
+     * @private
+     */
+    _addToQueue(args) {
+        let ack;
+        if (typeof args[args.length - 1] === "function") {
+            ack = args.pop();
+        }
+        const packet = {
+            id: this._queueSeq++,
+            tryCount: 0,
+            pending: false,
+            args,
+            flags: Object.assign({ fromQueue: true }, this.flags),
+        };
+        args.push((err, ...responseArgs) => {
+            if (packet !== this._queue[0]) ;
+            const hasError = err !== null;
+            if (hasError) {
+                if (packet.tryCount > this._opts.retries) {
+                    this._queue.shift();
+                    if (ack) {
+                        ack(err);
+                    }
+                }
+            }
+            else {
+                this._queue.shift();
+                if (ack) {
+                    ack(null, ...responseArgs);
+                }
+            }
+            packet.pending = false;
+            return this._drainQueue();
+        });
+        this._queue.push(packet);
+        this._drainQueue();
+    }
+    /**
+     * Send the first packet of the queue, and wait for an acknowledgement from the server.
+     * @param force - whether to resend a packet that has not been acknowledged yet
+     *
+     * @private
+     */
+    _drainQueue(force = false) {
+        if (!this.connected || this._queue.length === 0) {
+            return;
+        }
+        const packet = this._queue[0];
+        if (packet.pending && !force) {
+            return;
+        }
+        packet.pending = true;
+        packet.tryCount++;
+        this.flags = packet.flags;
+        this.emit.apply(this, packet.args);
+    }
+    /**
+     * Sends a packet.
+     *
+     * @param packet
+     * @private
+     */
+    packet(packet) {
+        packet.nsp = this.nsp;
+        this.io._packet(packet);
+    }
+    /**
+     * Called upon engine `open`.
+     *
+     * @private
+     */
+    onopen() {
+        if (typeof this.auth == "function") {
+            this.auth((data) => {
+                this._sendConnectPacket(data);
+            });
+        }
+        else {
+            this._sendConnectPacket(this.auth);
+        }
+    }
+    /**
+     * Sends a CONNECT packet to initiate the Socket.IO session.
+     *
+     * @param data
+     * @private
+     */
+    _sendConnectPacket(data) {
+        this.packet({
+            type: PacketType.CONNECT,
+            data: this._pid
+                ? Object.assign({ pid: this._pid, offset: this._lastOffset }, data)
+                : data,
+        });
+    }
+    /**
+     * Called upon engine or manager `error`.
+     *
+     * @param err
+     * @private
+     */
+    onerror(err) {
+        if (!this.connected) {
+            this.emitReserved("connect_error", err);
+        }
+    }
+    /**
+     * Called upon engine `close`.
+     *
+     * @param reason
+     * @param description
+     * @private
+     */
+    onclose(reason, description) {
+        this.connected = false;
+        delete this.id;
+        this.emitReserved("disconnect", reason, description);
+        this._clearAcks();
+    }
+    /**
+     * Clears the acknowledgement handlers upon disconnection, since the client will never receive an acknowledgement from
+     * the server.
+     *
+     * @private
+     */
+    _clearAcks() {
+        Object.keys(this.acks).forEach((id) => {
+            const isBuffered = this.sendBuffer.some((packet) => String(packet.id) === id);
+            if (!isBuffered) {
+                // note: handlers that do not accept an error as first argument are ignored here
+                const ack = this.acks[id];
+                delete this.acks[id];
+                if (ack.withError) {
+                    ack.call(this, new Error("socket has been disconnected"));
+                }
+            }
+        });
+    }
+    /**
+     * Called with socket packet.
+     *
+     * @param packet
+     * @private
+     */
+    onpacket(packet) {
+        const sameNamespace = packet.nsp === this.nsp;
+        if (!sameNamespace)
+            return;
+        switch (packet.type) {
+            case PacketType.CONNECT:
+                if (packet.data && packet.data.sid) {
+                    this.onconnect(packet.data.sid, packet.data.pid);
+                }
+                else {
+                    this.emitReserved("connect_error", new Error("It seems you are trying to reach a Socket.IO server in v2.x with a v3.x client, but they are not compatible (more information here: https://socket.io/docs/v3/migrating-from-2-x-to-3-0/)"));
+                }
+                break;
+            case PacketType.EVENT:
+            case PacketType.BINARY_EVENT:
+                this.onevent(packet);
+                break;
+            case PacketType.ACK:
+            case PacketType.BINARY_ACK:
+                this.onack(packet);
+                break;
+            case PacketType.DISCONNECT:
+                this.ondisconnect();
+                break;
+            case PacketType.CONNECT_ERROR:
+                this.destroy();
+                const err = new Error(packet.data.message);
+                // @ts-ignore
+                err.data = packet.data.data;
+                this.emitReserved("connect_error", err);
+                break;
+        }
+    }
+    /**
+     * Called upon a server event.
+     *
+     * @param packet
+     * @private
+     */
+    onevent(packet) {
+        const args = packet.data || [];
+        if (null != packet.id) {
+            args.push(this.ack(packet.id));
+        }
+        if (this.connected) {
+            this.emitEvent(args);
+        }
+        else {
+            this.receiveBuffer.push(Object.freeze(args));
+        }
+    }
+    emitEvent(args) {
+        if (this._anyListeners && this._anyListeners.length) {
+            const listeners = this._anyListeners.slice();
+            for (const listener of listeners) {
+                listener.apply(this, args);
+            }
+        }
+        super.emit.apply(this, args);
+        if (this._pid && args.length && typeof args[args.length - 1] === "string") {
+            this._lastOffset = args[args.length - 1];
+        }
+    }
+    /**
+     * Produces an ack callback to emit with an event.
+     *
+     * @private
+     */
+    ack(id) {
+        const self = this;
+        let sent = false;
+        return function (...args) {
+            // prevent double callbacks
+            if (sent)
+                return;
+            sent = true;
+            self.packet({
+                type: PacketType.ACK,
+                id: id,
+                data: args,
+            });
+        };
+    }
+    /**
+     * Called upon a server acknowledgement.
+     *
+     * @param packet
+     * @private
+     */
+    onack(packet) {
+        const ack = this.acks[packet.id];
+        if (typeof ack !== "function") {
+            return;
+        }
+        delete this.acks[packet.id];
+        // @ts-ignore FIXME ack is incorrectly inferred as 'never'
+        if (ack.withError) {
+            packet.data.unshift(null);
+        }
+        // @ts-ignore
+        ack.apply(this, packet.data);
+    }
+    /**
+     * Called upon server connect.
+     *
+     * @private
+     */
+    onconnect(id, pid) {
+        this.id = id;
+        this.recovered = pid && this._pid === pid;
+        this._pid = pid; // defined only if connection state recovery is enabled
+        this.connected = true;
+        this.emitBuffered();
+        this._drainQueue(true);
+        this.emitReserved("connect");
+    }
+    /**
+     * Emit buffered events (received and emitted).
+     *
+     * @private
+     */
+    emitBuffered() {
+        this.receiveBuffer.forEach((args) => this.emitEvent(args));
+        this.receiveBuffer = [];
+        this.sendBuffer.forEach((packet) => {
+            this.notifyOutgoingListeners(packet);
+            this.packet(packet);
+        });
+        this.sendBuffer = [];
+    }
+    /**
+     * Called upon server disconnect.
+     *
+     * @private
+     */
+    ondisconnect() {
+        this.destroy();
+        this.onclose("io server disconnect");
+    }
+    /**
+     * Called upon forced client/server side disconnections,
+     * this method ensures the manager stops tracking us and
+     * that reconnections don't get triggered for this.
+     *
+     * @private
+     */
+    destroy() {
+        if (this.subs) {
+            // clean subscriptions to avoid reconnections
+            this.subs.forEach((subDestroy) => subDestroy());
+            this.subs = undefined;
+        }
+        this.io["_destroy"](this);
+    }
+    /**
+     * Disconnects the socket manually. In that case, the socket will not try to reconnect.
+     *
+     * If this is the last active Socket instance of the {@link Manager}, the low-level connection will be closed.
+     *
+     * @example
+     * const socket = io();
+     *
+     * socket.on("disconnect", (reason) => {
+     *   // console.log(reason); prints "io client disconnect"
+     * });
+     *
+     * socket.disconnect();
+     *
+     * @return self
+     */
+    disconnect() {
+        if (this.connected) {
+            this.packet({ type: PacketType.DISCONNECT });
+        }
+        // remove socket from pool
+        this.destroy();
+        if (this.connected) {
+            // fire events
+            this.onclose("io client disconnect");
+        }
+        return this;
+    }
+    /**
+     * Alias for {@link disconnect()}.
+     *
+     * @return self
+     */
+    close() {
+        return this.disconnect();
+    }
+    /**
+     * Sets the compress flag.
+     *
+     * @example
+     * socket.compress(false).emit("hello");
+     *
+     * @param compress - if `true`, compresses the sending data
+     * @return self
+     */
+    compress(compress) {
+        this.flags.compress = compress;
+        return this;
+    }
+    /**
+     * Sets a modifier for a subsequent event emission that the event message will be dropped when this socket is not
+     * ready to send messages.
+     *
+     * @example
+     * socket.volatile.emit("hello"); // the server may or may not receive it
+     *
+     * @returns self
+     */
+    get volatile() {
+        this.flags.volatile = true;
+        return this;
+    }
+    /**
+     * Sets a modifier for a subsequent event emission that the callback will be called with an error when the
+     * given number of milliseconds have elapsed without an acknowledgement from the server:
+     *
+     * @example
+     * socket.timeout(5000).emit("my-event", (err) => {
+     *   if (err) {
+     *     // the server did not acknowledge the event in the given delay
+     *   }
+     * });
+     *
+     * @returns self
+     */
+    timeout(timeout) {
+        this.flags.timeout = timeout;
+        return this;
+    }
+    /**
+     * Adds a listener that will be fired when any event is emitted. The event name is passed as the first argument to the
+     * callback.
+     *
+     * @example
+     * socket.onAny((event, ...args) => {
+     *   console.log(`got ${event}`);
+     * });
+     *
+     * @param listener
+     */
+    onAny(listener) {
+        this._anyListeners = this._anyListeners || [];
+        this._anyListeners.push(listener);
+        return this;
+    }
+    /**
+     * Adds a listener that will be fired when any event is emitted. The event name is passed as the first argument to the
+     * callback. The listener is added to the beginning of the listeners array.
+     *
+     * @example
+     * socket.prependAny((event, ...args) => {
+     *   console.log(`got event ${event}`);
+     * });
+     *
+     * @param listener
+     */
+    prependAny(listener) {
+        this._anyListeners = this._anyListeners || [];
+        this._anyListeners.unshift(listener);
+        return this;
+    }
+    /**
+     * Removes the listener that will be fired when any event is emitted.
+     *
+     * @example
+     * const catchAllListener = (event, ...args) => {
+     *   console.log(`got event ${event}`);
+     * }
+     *
+     * socket.onAny(catchAllListener);
+     *
+     * // remove a specific listener
+     * socket.offAny(catchAllListener);
+     *
+     * // or remove all listeners
+     * socket.offAny();
+     *
+     * @param listener
+     */
+    offAny(listener) {
+        if (!this._anyListeners) {
+            return this;
+        }
+        if (listener) {
+            const listeners = this._anyListeners;
+            for (let i = 0; i < listeners.length; i++) {
+                if (listener === listeners[i]) {
+                    listeners.splice(i, 1);
+                    return this;
+                }
+            }
+        }
+        else {
+            this._anyListeners = [];
+        }
+        return this;
+    }
+    /**
+     * Returns an array of listeners that are listening for any event that is specified. This array can be manipulated,
+     * e.g. to remove listeners.
+     */
+    listenersAny() {
+        return this._anyListeners || [];
+    }
+    /**
+     * Adds a listener that will be fired when any event is emitted. The event name is passed as the first argument to the
+     * callback.
+     *
+     * Note: acknowledgements sent to the server are not included.
+     *
+     * @example
+     * socket.onAnyOutgoing((event, ...args) => {
+     *   console.log(`sent event ${event}`);
+     * });
+     *
+     * @param listener
+     */
+    onAnyOutgoing(listener) {
+        this._anyOutgoingListeners = this._anyOutgoingListeners || [];
+        this._anyOutgoingListeners.push(listener);
+        return this;
+    }
+    /**
+     * Adds a listener that will be fired when any event is emitted. The event name is passed as the first argument to the
+     * callback. The listener is added to the beginning of the listeners array.
+     *
+     * Note: acknowledgements sent to the server are not included.
+     *
+     * @example
+     * socket.prependAnyOutgoing((event, ...args) => {
+     *   console.log(`sent event ${event}`);
+     * });
+     *
+     * @param listener
+     */
+    prependAnyOutgoing(listener) {
+        this._anyOutgoingListeners = this._anyOutgoingListeners || [];
+        this._anyOutgoingListeners.unshift(listener);
+        return this;
+    }
+    /**
+     * Removes the listener that will be fired when any event is emitted.
+     *
+     * @example
+     * const catchAllListener = (event, ...args) => {
+     *   console.log(`sent event ${event}`);
+     * }
+     *
+     * socket.onAnyOutgoing(catchAllListener);
+     *
+     * // remove a specific listener
+     * socket.offAnyOutgoing(catchAllListener);
+     *
+     * // or remove all listeners
+     * socket.offAnyOutgoing();
+     *
+     * @param [listener] - the catch-all listener (optional)
+     */
+    offAnyOutgoing(listener) {
+        if (!this._anyOutgoingListeners) {
+            return this;
+        }
+        if (listener) {
+            const listeners = this._anyOutgoingListeners;
+            for (let i = 0; i < listeners.length; i++) {
+                if (listener === listeners[i]) {
+                    listeners.splice(i, 1);
+                    return this;
+                }
+            }
+        }
+        else {
+            this._anyOutgoingListeners = [];
+        }
+        return this;
+    }
+    /**
+     * Returns an array of listeners that are listening for any event that is specified. This array can be manipulated,
+     * e.g. to remove listeners.
+     */
+    listenersAnyOutgoing() {
+        return this._anyOutgoingListeners || [];
+    }
+    /**
+     * Notify the listeners for each packet sent
+     *
+     * @param packet
+     *
+     * @private
+     */
+    notifyOutgoingListeners(packet) {
+        if (this._anyOutgoingListeners && this._anyOutgoingListeners.length) {
+            const listeners = this._anyOutgoingListeners.slice();
+            for (const listener of listeners) {
+                listener.apply(this, packet.data);
+            }
+        }
+    }
+}
+
+/**
+ * Initialize backoff timer with `opts`.
+ *
+ * - `min` initial timeout in milliseconds [100]
+ * - `max` max timeout [10000]
+ * - `jitter` [0]
+ * - `factor` [2]
+ *
+ * @param {Object} opts
+ * @api public
+ */
+function Backoff(opts) {
+    opts = opts || {};
+    this.ms = opts.min || 100;
+    this.max = opts.max || 10000;
+    this.factor = opts.factor || 2;
+    this.jitter = opts.jitter > 0 && opts.jitter <= 1 ? opts.jitter : 0;
+    this.attempts = 0;
+}
+/**
+ * Return the backoff duration.
+ *
+ * @return {Number}
+ * @api public
+ */
+Backoff.prototype.duration = function () {
+    var ms = this.ms * Math.pow(this.factor, this.attempts++);
+    if (this.jitter) {
+        var rand = Math.random();
+        var deviation = Math.floor(rand * this.jitter * ms);
+        ms = (Math.floor(rand * 10) & 1) == 0 ? ms - deviation : ms + deviation;
+    }
+    return Math.min(ms, this.max) | 0;
+};
+/**
+ * Reset the number of attempts.
+ *
+ * @api public
+ */
+Backoff.prototype.reset = function () {
+    this.attempts = 0;
+};
+/**
+ * Set the minimum duration
+ *
+ * @api public
+ */
+Backoff.prototype.setMin = function (min) {
+    this.ms = min;
+};
+/**
+ * Set the maximum duration
+ *
+ * @api public
+ */
+Backoff.prototype.setMax = function (max) {
+    this.max = max;
+};
+/**
+ * Set the jitter
+ *
+ * @api public
+ */
+Backoff.prototype.setJitter = function (jitter) {
+    this.jitter = jitter;
+};
+
+class Manager extends Emitter {
+    constructor(uri, opts) {
+        var _a;
+        super();
+        this.nsps = {};
+        this.subs = [];
+        if (uri && "object" === typeof uri) {
+            opts = uri;
+            uri = undefined;
+        }
+        opts = opts || {};
+        opts.path = opts.path || "/socket.io";
+        this.opts = opts;
+        installTimerFunctions(this, opts);
+        this.reconnection(opts.reconnection !== false);
+        this.reconnectionAttempts(opts.reconnectionAttempts || Infinity);
+        this.reconnectionDelay(opts.reconnectionDelay || 1000);
+        this.reconnectionDelayMax(opts.reconnectionDelayMax || 5000);
+        this.randomizationFactor((_a = opts.randomizationFactor) !== null && _a !== void 0 ? _a : 0.5);
+        this.backoff = new Backoff({
+            min: this.reconnectionDelay(),
+            max: this.reconnectionDelayMax(),
+            jitter: this.randomizationFactor(),
+        });
+        this.timeout(null == opts.timeout ? 20000 : opts.timeout);
+        this._readyState = "closed";
+        this.uri = uri;
+        const _parser = opts.parser || parser;
+        this.encoder = new _parser.Encoder();
+        this.decoder = new _parser.Decoder();
+        this._autoConnect = opts.autoConnect !== false;
+        if (this._autoConnect)
+            this.open();
+    }
+    reconnection(v) {
+        if (!arguments.length)
+            return this._reconnection;
+        this._reconnection = !!v;
+        if (!v) {
+            this.skipReconnect = true;
+        }
+        return this;
+    }
+    reconnectionAttempts(v) {
+        if (v === undefined)
+            return this._reconnectionAttempts;
+        this._reconnectionAttempts = v;
+        return this;
+    }
+    reconnectionDelay(v) {
+        var _a;
+        if (v === undefined)
+            return this._reconnectionDelay;
+        this._reconnectionDelay = v;
+        (_a = this.backoff) === null || _a === void 0 ? void 0 : _a.setMin(v);
+        return this;
+    }
+    randomizationFactor(v) {
+        var _a;
+        if (v === undefined)
+            return this._randomizationFactor;
+        this._randomizationFactor = v;
+        (_a = this.backoff) === null || _a === void 0 ? void 0 : _a.setJitter(v);
+        return this;
+    }
+    reconnectionDelayMax(v) {
+        var _a;
+        if (v === undefined)
+            return this._reconnectionDelayMax;
+        this._reconnectionDelayMax = v;
+        (_a = this.backoff) === null || _a === void 0 ? void 0 : _a.setMax(v);
+        return this;
+    }
+    timeout(v) {
+        if (!arguments.length)
+            return this._timeout;
+        this._timeout = v;
+        return this;
+    }
+    /**
+     * Starts trying to reconnect if reconnection is enabled and we have not
+     * started reconnecting yet
+     *
+     * @private
+     */
+    maybeReconnectOnOpen() {
+        // Only try to reconnect if it's the first time we're connecting
+        if (!this._reconnecting &&
+            this._reconnection &&
+            this.backoff.attempts === 0) {
+            // keeps reconnection from firing twice for the same reconnection loop
+            this.reconnect();
+        }
+    }
+    /**
+     * Sets the current transport `socket`.
+     *
+     * @param {Function} fn - optional, callback
+     * @return self
+     * @public
+     */
+    open(fn) {
+        if (~this._readyState.indexOf("open"))
+            return this;
+        this.engine = new Socket$1(this.uri, this.opts);
+        const socket = this.engine;
+        const self = this;
+        this._readyState = "opening";
+        this.skipReconnect = false;
+        // emit `open`
+        const openSubDestroy = on(socket, "open", function () {
+            self.onopen();
+            fn && fn();
+        });
+        const onError = (err) => {
+            this.cleanup();
+            this._readyState = "closed";
+            this.emitReserved("error", err);
+            if (fn) {
+                fn(err);
+            }
+            else {
+                // Only do this if there is no fn to handle the error
+                this.maybeReconnectOnOpen();
+            }
+        };
+        // emit `error`
+        const errorSub = on(socket, "error", onError);
+        if (false !== this._timeout) {
+            const timeout = this._timeout;
+            // set timer
+            const timer = this.setTimeoutFn(() => {
+                openSubDestroy();
+                onError(new Error("timeout"));
+                socket.close();
+            }, timeout);
+            if (this.opts.autoUnref) {
+                timer.unref();
+            }
+            this.subs.push(() => {
+                this.clearTimeoutFn(timer);
+            });
+        }
+        this.subs.push(openSubDestroy);
+        this.subs.push(errorSub);
+        return this;
+    }
+    /**
+     * Alias for open()
+     *
+     * @return self
+     * @public
+     */
+    connect(fn) {
+        return this.open(fn);
+    }
+    /**
+     * Called upon transport open.
+     *
+     * @private
+     */
+    onopen() {
+        // clear old subs
+        this.cleanup();
+        // mark as open
+        this._readyState = "open";
+        this.emitReserved("open");
+        // add new subs
+        const socket = this.engine;
+        this.subs.push(on(socket, "ping", this.onping.bind(this)), on(socket, "data", this.ondata.bind(this)), on(socket, "error", this.onerror.bind(this)), on(socket, "close", this.onclose.bind(this)), 
+        // @ts-ignore
+        on(this.decoder, "decoded", this.ondecoded.bind(this)));
+    }
+    /**
+     * Called upon a ping.
+     *
+     * @private
+     */
+    onping() {
+        this.emitReserved("ping");
+    }
+    /**
+     * Called with data.
+     *
+     * @private
+     */
+    ondata(data) {
+        try {
+            this.decoder.add(data);
+        }
+        catch (e) {
+            this.onclose("parse error", e);
+        }
+    }
+    /**
+     * Called when parser fully decodes a packet.
+     *
+     * @private
+     */
+    ondecoded(packet) {
+        // the nextTick call prevents an exception in a user-provided event listener from triggering a disconnection due to a "parse error"
+        nextTick(() => {
+            this.emitReserved("packet", packet);
+        }, this.setTimeoutFn);
+    }
+    /**
+     * Called upon socket error.
+     *
+     * @private
+     */
+    onerror(err) {
+        this.emitReserved("error", err);
+    }
+    /**
+     * Creates a new socket for the given `nsp`.
+     *
+     * @return {Socket}
+     * @public
+     */
+    socket(nsp, opts) {
+        let socket = this.nsps[nsp];
+        if (!socket) {
+            socket = new Socket(this, nsp, opts);
+            this.nsps[nsp] = socket;
+        }
+        else if (this._autoConnect && !socket.active) {
+            socket.connect();
+        }
+        return socket;
+    }
+    /**
+     * Called upon a socket close.
+     *
+     * @param socket
+     * @private
+     */
+    _destroy(socket) {
+        const nsps = Object.keys(this.nsps);
+        for (const nsp of nsps) {
+            const socket = this.nsps[nsp];
+            if (socket.active) {
+                return;
+            }
+        }
+        this._close();
+    }
+    /**
+     * Writes a packet.
+     *
+     * @param packet
+     * @private
+     */
+    _packet(packet) {
+        const encodedPackets = this.encoder.encode(packet);
+        for (let i = 0; i < encodedPackets.length; i++) {
+            this.engine.write(encodedPackets[i], packet.options);
+        }
+    }
+    /**
+     * Clean up transport subscriptions and packet buffer.
+     *
+     * @private
+     */
+    cleanup() {
+        this.subs.forEach((subDestroy) => subDestroy());
+        this.subs.length = 0;
+        this.decoder.destroy();
+    }
+    /**
+     * Close the current socket.
+     *
+     * @private
+     */
+    _close() {
+        this.skipReconnect = true;
+        this._reconnecting = false;
+        this.onclose("forced close");
+    }
+    /**
+     * Alias for close()
+     *
+     * @private
+     */
+    disconnect() {
+        return this._close();
+    }
+    /**
+     * Called when:
+     *
+     * - the low-level engine is closed
+     * - the parser encountered a badly formatted packet
+     * - all sockets are disconnected
+     *
+     * @private
+     */
+    onclose(reason, description) {
+        var _a;
+        this.cleanup();
+        (_a = this.engine) === null || _a === void 0 ? void 0 : _a.close();
+        this.backoff.reset();
+        this._readyState = "closed";
+        this.emitReserved("close", reason, description);
+        if (this._reconnection && !this.skipReconnect) {
+            this.reconnect();
+        }
+    }
+    /**
+     * Attempt a reconnection.
+     *
+     * @private
+     */
+    reconnect() {
+        if (this._reconnecting || this.skipReconnect)
+            return this;
+        const self = this;
+        if (this.backoff.attempts >= this._reconnectionAttempts) {
+            this.backoff.reset();
+            this.emitReserved("reconnect_failed");
+            this._reconnecting = false;
+        }
+        else {
+            const delay = this.backoff.duration();
+            this._reconnecting = true;
+            const timer = this.setTimeoutFn(() => {
+                if (self.skipReconnect)
+                    return;
+                this.emitReserved("reconnect_attempt", self.backoff.attempts);
+                // check again for the case socket closed in above events
+                if (self.skipReconnect)
+                    return;
+                self.open((err) => {
+                    if (err) {
+                        self._reconnecting = false;
+                        self.reconnect();
+                        this.emitReserved("reconnect_error", err);
+                    }
+                    else {
+                        self.onreconnect();
+                    }
+                });
+            }, delay);
+            if (this.opts.autoUnref) {
+                timer.unref();
+            }
+            this.subs.push(() => {
+                this.clearTimeoutFn(timer);
+            });
+        }
+    }
+    /**
+     * Called upon successful reconnect.
+     *
+     * @private
+     */
+    onreconnect() {
+        const attempt = this.backoff.attempts;
+        this._reconnecting = false;
+        this.backoff.reset();
+        this.emitReserved("reconnect", attempt);
+    }
+}
+
+/**
+ * Managers cache.
+ */
+const cache = {};
+function lookup(uri, opts) {
+    if (typeof uri === "object") {
+        opts = uri;
+        uri = undefined;
+    }
+    opts = opts || {};
+    const parsed = url(uri, opts.path || "/socket.io");
+    const source = parsed.source;
+    const id = parsed.id;
+    const path = parsed.path;
+    const sameNamespace = cache[id] && path in cache[id]["nsps"];
+    const newConnection = opts.forceNew ||
+        opts["force new connection"] ||
+        false === opts.multiplex ||
+        sameNamespace;
+    let io;
+    if (newConnection) {
+        io = new Manager(source, opts);
+    }
+    else {
+        if (!cache[id]) {
+            cache[id] = new Manager(source, opts);
+        }
+        io = cache[id];
+    }
+    if (parsed.query && !opts.query) {
+        opts.query = parsed.queryKey;
+    }
+    return io.socket(parsed.path, opts);
+}
+// so that "lookup" can be used both as a function (e.g. `io(...)`) and as a
+// namespace (e.g. `io.connect(...)`), for backward compatibility
+Object.assign(lookup, {
+    Manager,
+    Socket,
+    io: lookup,
+    connect: lookup,
+});
+
+const BRIDGE_SERVER_URL = "https://gravity-bridge.drakernoise.com";
+
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const CODE_LENGTH = 10;
 class DeviceTransferService {
@@ -9895,10 +13016,8 @@ const SyncExportModal = ({ accounts, walletConfig, onClose }) => {
     };
   }, []);
   const payloadSummary = reactExports.useMemo(() => {
-    const chatIdentity = chatService.getSyncIdentity();
     return {
       accountCount: accounts.length,
-      chatIdentity: !!chatIdentity,
       settingsCount: [
         walletConfig?.useGoogleAuth,
         walletConfig?.useBiometrics,
@@ -9918,10 +13037,6 @@ const SyncExportModal = ({ accounts, walletConfig, onClose }) => {
         useTOTP: walletConfig?.useTOTP
       }
     };
-    const chatIdentity = chatService.getSyncIdentity();
-    if (chatIdentity) {
-      payload.chatIdentity = chatIdentity;
-    }
     return payload;
   };
   const handleConnect = async () => {
@@ -9979,10 +13094,6 @@ const SyncExportModal = ({ accounts, walletConfig, onClose }) => {
         /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex justify-between text-xs", children: [
           /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-slate-500", children: t("pair.settings_label") }),
           /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "font-bold text-white", children: payloadSummary.settingsCount ? t("pair.included") : t("pair.basic_only") })
-        ] }),
-        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex justify-between text-xs", children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-slate-500", children: t("pair.chat_identity_label") }),
-          /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "font-bold text-white", children: payloadSummary.chatIdentity ? t("pair.included") : t("pair.not_found") })
         ] })
       ] }),
       errorMsg && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-red-400 text-xs font-bold text-center", children: errorMsg }),
@@ -16083,27 +19194,6 @@ const HelpView = () => {
         ] })
       ] }, idx)) })
     ] }),
-    /* @__PURE__ */ jsxRuntimeExports.jsxs("section", { className: "bg-dark-800 p-5 rounded-2xl border border-dark-700 mt-6", children: [
-      /* @__PURE__ */ jsxRuntimeExports.jsxs("h3", { className: "text-green-400 font-bold mb-3 flex items-center gap-2", children: [
-        /* @__PURE__ */ jsxRuntimeExports.jsx("svg", { className: "w-5 h-5", fill: "none", stroke: "currentColor", viewBox: "0 0 24 24", children: /* @__PURE__ */ jsxRuntimeExports.jsx("path", { strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: 2, d: "M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" }) }),
-        t("help.chat_title")
-      ] }),
-      /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-sm text-slate-300 mb-2", children: t("help.chat_desc") }),
-      /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "bg-dark-900 p-3 rounded-lg border border-dark-600", children: /* @__PURE__ */ jsxRuntimeExports.jsxs("ul", { className: "space-y-2 text-xs text-slate-400", children: [
-        /* @__PURE__ */ jsxRuntimeExports.jsxs("li", { className: "flex gap-2 text-slate-300", children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-yellow-500 shrink-0 mt-0.5", children: /* @__PURE__ */ jsxRuntimeExports.jsx("svg", { className: "w-3.5 h-3.5", fill: "none", stroke: "currentColor", viewBox: "0 0 24 24", children: /* @__PURE__ */ jsxRuntimeExports.jsx("path", { strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: 2, d: "M12 9v4m0 4h.01M10.29 3.86l-7.5 13A1 1 0 003.66 18h16.68a1 1 0 00.87-1.5l-7.5-13a1 1 0 00-1.74 0z" }) }) }),
-          t("help.chat_warning")
-        ] }),
-        /* @__PURE__ */ jsxRuntimeExports.jsxs("li", { className: "flex gap-2 text-slate-300", children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-blue-400 shrink-0 mt-0.5", children: /* @__PURE__ */ jsxRuntimeExports.jsx("svg", { className: "w-3.5 h-3.5", fill: "none", stroke: "currentColor", viewBox: "0 0 24 24", children: /* @__PURE__ */ jsxRuntimeExports.jsx("path", { strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: 2, d: "M13 16h-1v-4h-1m1-4h.01M12 21a9 9 0 100-18 9 9 0 000 18z" }) }) }),
-          t("help.chat_cost")
-        ] }),
-        /* @__PURE__ */ jsxRuntimeExports.jsxs("li", { className: "flex gap-2", children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-green-400 shrink-0 mt-0.5", children: /* @__PURE__ */ jsxRuntimeExports.jsx("svg", { className: "w-3.5 h-3.5", fill: "none", stroke: "currentColor", viewBox: "0 0 24 24", children: /* @__PURE__ */ jsxRuntimeExports.jsx("path", { strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: 2, d: "M5 13l4 4L19 7" }) }) }),
-          t("help.chat_memo_required")
-        ] })
-      ] }) })
-    ] }),
     /* @__PURE__ */ jsxRuntimeExports.jsxs("section", { className: "bg-blue-900/10 rounded-2xl p-6 border border-blue-500/20 shadow-lg mt-8", children: [
       /* @__PURE__ */ jsxRuntimeExports.jsxs("h3", { className: "text-lg font-bold text-blue-400 mb-3 flex items-center gap-2", children: [
         /* @__PURE__ */ jsxRuntimeExports.jsx("svg", { className: "w-5 h-5", fill: "none", stroke: "currentColor", viewBox: "0 0 24 24", children: /* @__PURE__ */ jsxRuntimeExports.jsx("path", { strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: 2, d: "M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" }) }),
@@ -16162,801 +19252,6 @@ const HelpView = () => {
               /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-[10px] text-slate-500 font-mono block text-center", children: "multi_chain.gif" })
             ] })
           ] })
-        ] })
-      ] })
-    ] })
-  ] });
-};
-
-const ChatView = ({ onClose }) => {
-  const { t } = useTranslation();
-  const { showNotification } = useNotification();
-  const isNativeMobile = typeof window !== "undefined" && !!window.Capacitor?.isNativePlatform?.();
-  const supportsBrowserNotifications = typeof Notification !== "undefined";
-  const [user, setUser] = reactExports.useState(null);
-  const [isRegistering, setIsRegistering] = reactExports.useState(false);
-  const [usernameInput, setUsernameInput] = reactExports.useState("");
-  const [regError, setRegError] = reactExports.useState(null);
-  const [socketStatus, setSocketStatus] = reactExports.useState("disconnected");
-  const [lastError, setLastError] = reactExports.useState(null);
-  const [rooms, setRooms] = reactExports.useState([]);
-  const [activeRoomId, setActiveRoomId] = reactExports.useState(() => {
-    return localStorage.getItem("gravity_chat_active_room");
-  });
-  const [messages, setMessages] = reactExports.useState([]);
-  const [inputText, setInputText] = reactExports.useState("");
-  const [searchQuery, setSearchQuery] = reactExports.useState("");
-  const [searchResults, setSearchResults] = reactExports.useState([]);
-  const [isCreating, setIsCreating] = reactExports.useState(false);
-  const [newRoomName, setNewRoomName] = reactExports.useState("");
-  const [isPrivateRoom, setIsPrivateRoom] = reactExports.useState(false);
-  const [showParticipants, setShowParticipants] = reactExports.useState(false);
-  const [chatModal, setChatModal] = reactExports.useState(null);
-  const [modalInput, setModalInput] = reactExports.useState("");
-  const [editingMessageId, setEditingMessageId] = reactExports.useState(null);
-  const [editBuffer, setEditBuffer] = reactExports.useState("");
-  const messagesEndRef = reactExports.useRef(null);
-  const pendingRoomResetRef = reactExports.useRef(null);
-  const activeRoomIdRef = reactExports.useRef(null);
-  const handleCreateRoom = () => {
-    if (newRoomName.trim().length < 3) return;
-    chatService.createRoom(newRoomName.trim(), isPrivateRoom);
-    setNewRoomName("");
-    setIsPrivateRoom(false);
-    setIsCreating(false);
-  };
-  reactExports.useEffect(() => {
-    if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.sendMessage) {
-      try {
-        const maybePromise = chrome.runtime.sendMessage({ type: "CHAT_UI_OPENED" });
-        if (maybePromise && typeof maybePromise.catch === "function") {
-          maybePromise.catch(() => {
-          });
-        }
-      } catch {
-      }
-    }
-    const existingRooms = chatService.getRooms();
-    if (existingRooms.length > 0) {
-      console.log("[ChatView] Restoring", existingRooms.length, "rooms from service");
-      setRooms(existingRooms);
-    }
-    if (activeRoomId && !existingRooms.find((r) => r.id === activeRoomId)) {
-      setActiveRoomId(null);
-      localStorage.removeItem("gravity_chat_active_room");
-    }
-    const existing = chatService.getCurrentUser();
-    if (existing) {
-      setUser(existing);
-      setSocketStatus("authenticated");
-    } else {
-      const storedUsername = localStorage.getItem("gravity_chat_username");
-      const storedId = localStorage.getItem("gravity_chat_id");
-      if (storedUsername && storedId) {
-        setUser({ id: storedId, username: storedUsername });
-        setSocketStatus("authenticated");
-      }
-    }
-    chatService.onAuthSuccess = (u) => {
-      setUser(u);
-      setIsRegistering(false);
-      setSocketStatus("authenticated");
-    };
-    chatService.onStatusChange = (status, errMsg) => {
-      setSocketStatus(status);
-      if (errMsg) setLastError(errMsg);
-      if (errMsg && (errMsg.includes("taken") || errMsg.includes("expired"))) {
-        setIsRegistering(false);
-      }
-    };
-    chatService.onRoomAdded = (room) => {
-      setRooms((prev) => {
-        if (prev.find((r) => r.id === room.id)) return prev;
-        return [...prev, room];
-      });
-      if (room.type === "dm" || room.type === "private") {
-        showNotification(t("chat.invited_to", { room: room.name }), "success");
-      }
-    };
-    chatService.onRoomUpdated = (updatedRooms) => {
-      setRooms(updatedRooms);
-      const currentActive = activeRoomIdRef.current;
-      if (currentActive) {
-        const roomExists = updatedRooms.find((r) => r.id === currentActive);
-        if (!roomExists) {
-          if (pendingRoomResetRef.current) {
-            window.clearTimeout(pendingRoomResetRef.current);
-          }
-          pendingRoomResetRef.current = window.setTimeout(() => {
-            const stillMissing = !chatService.getRooms().find((r) => r.id === currentActive);
-            if (stillMissing) {
-              console.log("[ChatView] Active room no longer exists, returning to room list:", currentActive);
-              setActiveRoomId(null);
-              localStorage.removeItem("gravity_chat_active_room");
-              showNotification("Room was closed", "info");
-            }
-          }, 400);
-        } else if (pendingRoomResetRef.current) {
-          window.clearTimeout(pendingRoomResetRef.current);
-          pendingRoomResetRef.current = null;
-        }
-      }
-    };
-    if (chatService.getCurrentUser()) {
-      setSocketStatus("authenticated");
-    } else if (chatService.isConnected()) {
-      setSocketStatus("connected");
-    } else {
-      setSocketStatus("connecting");
-    }
-    chatService.init();
-    chatService.onError = (err) => {
-      showNotification(err, "error");
-      setIsRegistering(false);
-    };
-    const handleSearch = (e) => {
-      setSearchResults(e.detail);
-    };
-    const handleKicked = (e) => {
-      if (e.detail.roomId === activeRoomId) {
-        setActiveRoomId(null);
-        showNotification("You have been removed from this room", "info");
-      }
-    };
-    window.addEventListener("chat-search-results", handleSearch);
-    window.addEventListener("chat-room-kicked", handleKicked);
-    return () => {
-      window.removeEventListener("chat-search-results", handleSearch);
-      window.removeEventListener("chat-room-kicked", handleKicked);
-    };
-  }, []);
-  reactExports.useEffect(() => {
-    activeRoomIdRef.current = activeRoomId;
-  }, [activeRoomId]);
-  reactExports.useEffect(() => {
-    const chatListener = (roomId, msg) => {
-      if (roomId === activeRoomId) {
-        setMessages((prev) => {
-          if (prev.find((m) => m.id === msg.id)) return prev;
-          return [...prev, msg];
-        });
-        scrollToBottom();
-      }
-    };
-    chatService.addMessageListener(chatListener);
-    return () => chatService.removeMessageListener(chatListener);
-  }, [activeRoomId]);
-  reactExports.useEffect(() => {
-    if (activeRoomId) {
-      localStorage.setItem("gravity_chat_active_room", activeRoomId);
-    } else {
-      localStorage.removeItem("gravity_chat_active_room");
-    }
-  }, [activeRoomId]);
-  const [pushGranted, setPushGranted] = reactExports.useState(false);
-  const handleEnablePush = async () => {
-    try {
-      if (isNativeMobile || !supportsBrowserNotifications) {
-        showNotification("Chat push setup is not required in the mobile app.", "info");
-        setPushGranted(true);
-        return;
-      }
-      if (window.innerWidth < 600 && typeof chrome !== "undefined" && chrome.tabs) {
-        console.log("Gravity: Detected popup mode, opening dedicated tab for permissions");
-        chrome.tabs.create({ url: chrome.runtime.getURL("index.html?action=enable_notifications") });
-        window.close();
-        return;
-      }
-      const perm = await Notification.requestPermission();
-      console.log("Gravity: Notification Permission Result:", perm);
-      if (perm === "granted") {
-        setPushGranted(true);
-        if (typeof chrome !== "undefined" && chrome.runtime) {
-          chrome.runtime.sendMessage({ type: "CHAT_ENABLE_PUSH" }, (res) => {
-            const lastError2 = chrome.runtime.lastError;
-            if (lastError2) {
-              console.error("Gravity: Runtime Message Error:", lastError2);
-              showNotification("Extension Error: " + lastError2.message, "error");
-              setPushGranted(false);
-              return;
-            }
-            if (res && res.success) {
-              console.log("Gravity: Push Subscribed via Background");
-              if (res.subscription) chatService.syncPushSubscription(res.subscription);
-            } else {
-              console.error("Gravity: Push Background Error", res?.error);
-              showNotification("Push Error: " + (res?.error || "Unknown"), "error");
-              setPushGranted(false);
-            }
-          });
-        }
-      } else {
-        console.warn("Gravity: Notification permission denied/closed");
-        showNotification("Notifications blocked. Please enable them in browser settings.", "info");
-      }
-    } catch (e) {
-      console.error("Gravity: Exception requesting permission", e);
-      showNotification("Error: " + e.message, "error");
-    }
-  };
-  reactExports.useEffect(() => {
-    if (socketStatus === "authenticated") {
-      if (isNativeMobile || !supportsBrowserNotifications) {
-        setPushGranted(true);
-        return;
-      }
-      if (Notification.permission === "granted") {
-        if (typeof chrome !== "undefined" && chrome.runtime) {
-          chrome.runtime.sendMessage({ type: "CHAT_CHECK_PUSH" }, (res) => {
-            if (res && res.success && res.subscription) {
-              console.log("Gravity: Push Sync OK");
-              setPushGranted(true);
-              chatService.syncPushSubscription(res.subscription);
-            } else {
-              console.log("Gravity: Push granted but missing sub. Requesting user action.");
-              setPushGranted(false);
-              chrome.runtime.sendMessage({ type: "CHAT_ENABLE_PUSH" }, (res2) => {
-                if (res2 && res2.success) {
-                  setPushGranted(true);
-                  chatService.syncPushSubscription(res2.subscription);
-                }
-              });
-            }
-          });
-        }
-      } else {
-        setPushGranted(false);
-      }
-    }
-  }, [isNativeMobile, socketStatus, supportsBrowserNotifications]);
-  reactExports.useEffect(() => {
-    if (activeRoomId) {
-      chatService.joinRoom(activeRoomId);
-      const room = rooms.find((r) => r.id === activeRoomId);
-      if (room) {
-        setMessages(room.messages);
-        scrollToBottom();
-      }
-    }
-  }, [activeRoomId, rooms]);
-  const scrollToBottom = () => {
-    setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: "smooth" }), 100);
-  };
-  const handleRegister = () => {
-    if (usernameInput.trim().length < 3) {
-      setRegError("Username must be at least 3 chars");
-      return;
-    }
-    setIsRegistering(true);
-    setRegError(null);
-    chatService.register(usernameInput.trim());
-  };
-  const handleSend = () => {
-    if (!activeRoomId || !inputText.trim()) return;
-    const room = rooms.find((r) => r.id === activeRoomId);
-    const partner = room?.type === "dm" ? room.memberDetails?.find((m) => m.id !== user?.id) : null;
-    if (partner?.encryptionPublicKey) {
-      chatService.sendDirectMessage(activeRoomId, inputText, partner.encryptionPublicKey);
-    } else {
-      chatService.sendMessage(activeRoomId, inputText);
-    }
-    setInputText("");
-  };
-  const handleModalAction = () => {
-    if (!chatModal) return;
-    const { type, data } = chatModal;
-    switch (type) {
-      case "invite":
-        if (modalInput.trim() && activeRoomId) {
-          chatService.inviteUser(activeRoomId, modalInput.trim());
-          showNotification(`Invitation sent to ${modalInput}`, "success");
-        }
-        break;
-      case "confirm_delete":
-        if (activeRoomId) {
-          chatService.closeRoom(activeRoomId);
-          setActiveRoomId(null);
-          showNotification("Room deleted", "info");
-        }
-        break;
-      case "confirm_kick":
-        if (activeRoomId && data) {
-          chatService.kickUser(activeRoomId, data.id);
-          showNotification(`Kicked @${data.username}`, "info");
-        }
-        break;
-      case "confirm_ban":
-        if (activeRoomId && data) {
-          chatService.banUser(activeRoomId, data.id);
-          showNotification(`Banned @${data.username} permanently`, "error");
-        }
-        break;
-      case "confirm_delete_message":
-        if (activeRoomId && data) {
-          chatService.deleteMessage(activeRoomId, data.messageId);
-        }
-        break;
-    }
-    setChatModal(null);
-    setModalInput("");
-  };
-  const handleSearchUsers = (q) => {
-    setSearchQuery(q);
-    if (q.length > 1) {
-      chatService.searchUsers(q);
-    } else {
-      setSearchResults([]);
-    }
-  };
-  const startDM = (targetUserId) => {
-    chatService.createDM(targetUserId);
-    setSearchResults([]);
-    setSearchQuery("");
-    showNotification("Creating DM...", "info");
-  };
-  if (!user && (socketStatus === "connecting" || socketStatus === "disconnected")) {
-    return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex flex-col h-full bg-dark-900 text-white items-center justify-center p-6 text-center", children: [
-      socketStatus === "connecting" ? /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
-        /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "w-12 h-12 border-4 border-purple-500 border-t-transparent rounded-full animate-spin mb-4" }),
-        /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-slate-400 animate-pulse font-medium", children: t("chat.status_connecting") }),
-        /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-[10px] text-slate-600 mt-2 max-w-[200px]", children: "Establishing secure connection with Gravity Servers." })
-      ] }) : /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
-        /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "w-16 h-16 bg-red-500/10 rounded-full flex items-center justify-center mb-4 text-red-500", children: /* @__PURE__ */ jsxRuntimeExports.jsx("svg", { className: "w-8 h-8", fill: "none", stroke: "currentColor", viewBox: "0 0 24 24", children: /* @__PURE__ */ jsxRuntimeExports.jsx("path", { strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: 2, d: "M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" }) }) }),
-        /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-red-400 font-bold mb-1", children: "Connection Failed" }),
-        /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-[10px] text-slate-500 mb-2", children: "Could not reach the chat server." }),
-        lastError && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-[9px] text-red-500/70 mb-6 italic max-w-xs", children: lastError }),
-        /* @__PURE__ */ jsxRuntimeExports.jsx(
-          "button",
-          {
-            onClick: () => {
-              setSocketStatus("connecting");
-              setLastError(null);
-              chatService.init();
-            },
-            className: "bg-purple-600 hover:bg-purple-500 text-white px-6 py-2 rounded-xl font-bold transition-all active:scale-95 mb-4",
-            children: "Retry Connection"
-          }
-        )
-      ] }),
-      /* @__PURE__ */ jsxRuntimeExports.jsx("button", { onClick: onClose, className: "text-slate-600 text-xs hover:text-white transition-colors mt-2 underline", children: t("common.close") })
-    ] });
-  }
-  if (!user) {
-    return /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex flex-col h-full bg-dark-900 text-white items-center justify-center p-6 animate-fadeIn", children: /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "w-full max-w-sm bg-dark-800 p-8 rounded-2xl border border-dark-700 shadow-xl text-center", children: [
-      /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "w-16 h-16 bg-purple-500/20 rounded-full flex items-center justify-center mx-auto mb-4 text-purple-400", children: /* @__PURE__ */ jsxRuntimeExports.jsx("svg", { className: "w-8 h-8", fill: "none", stroke: "currentColor", viewBox: "0 0 24 24", children: /* @__PURE__ */ jsxRuntimeExports.jsx("path", { strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: 2, d: "M17 8h2a2 2 0 012 2v6a2 2 0 01-2 2h-2v4l-4-4H9a1.994 1.994 0 01-1.414-.586m0 0L11 14h4a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2v4l.586-.586z" }) }) }),
-      /* @__PURE__ */ jsxRuntimeExports.jsx("h2", { className: "text-2xl font-bold mb-2", children: t("chat.title") }),
-      /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-slate-400 text-sm mb-6", children: "Create a unique username to join the community. This ID is separate from your wallets." }),
-      regError && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "bg-red-500/10 text-red-400 text-xs p-3 rounded-lg mb-4 border border-red-500/20 flex flex-col gap-2", children: [
-        /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: regError }),
-        /* @__PURE__ */ jsxRuntimeExports.jsx(
-          "button",
-          {
-            onClick: () => {
-              chatService.logout();
-              window.location.reload();
-            },
-            className: "bg-red-500/20 hover:bg-red-500/40 text-red-400 border border-red-500/30 px-3 py-1.5 rounded text-[9px] font-black uppercase self-center transition-colors",
-            children: t("chat.clear_identity")
-          }
-        )
-      ] }),
-      /* @__PURE__ */ jsxRuntimeExports.jsx(
-        "input",
-        {
-          className: "w-full bg-dark-900 border border-dark-600 rounded-xl px-4 py-3 text-white mb-4 focus:ring-2 focus:ring-purple-500 outline-none transition-all placeholder-slate-600",
-          placeholder: t("chat.placeholder_username"),
-          value: usernameInput,
-          onChange: (e) => setUsernameInput(e.target.value),
-          onKeyDown: (e) => e.key === "Enter" && handleRegister()
-        }
-      ),
-      /* @__PURE__ */ jsxRuntimeExports.jsx(
-        "button",
-        {
-          onClick: handleRegister,
-          disabled: isRegistering,
-          className: "w-full bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold py-3 rounded-xl disabled:opacity-50 disabled:cursor-not-allowed transition-all transform active:scale-95 shadow-lg shadow-purple-900/20",
-          children: isRegistering ? t("common.processing") : t("chat.btn_join")
-        }
-      ),
-      /* @__PURE__ */ jsxRuntimeExports.jsx("button", { onClick: onClose, className: "mt-4 text-slate-500 text-xs hover:text-white underline", children: t("common.cancel") })
-    ] }) });
-  }
-  return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex h-full bg-dark-900 text-white overflow-hidden animate-fadeIn relative", children: [
-    /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: `w-80 flex flex-col border-r border-dark-700 bg-dark-850 ${activeRoomId ? "hidden md:flex" : "flex w-full"}`, children: [
-      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "p-3 border-b border-dark-700 bg-dark-800 flex items-center justify-between", children: [
-        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-2", children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "w-8 h-8 rounded-full bg-gradient-to-tr from-purple-500 to-indigo-500 flex items-center justify-center text-[10px] font-bold shadow-sm", children: user.username.substring(0, 2).toUpperCase() }),
-          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex flex-col", children: [
-            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "font-bold text-xs truncate max-w-[100px]", children: user.username }),
-            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-[9px] text-green-400 flex items-center gap-1", children: "Online" })
-          ] })
-        ] }),
-        /* @__PURE__ */ jsxRuntimeExports.jsx("button", { onClick: () => setIsCreating(true), className: "p-1.5 bg-dark-700 hover:bg-purple-600/20 text-slate-400 hover:text-purple-400 rounded-lg transition-all", title: "New Room", children: /* @__PURE__ */ jsxRuntimeExports.jsx("svg", { className: "w-4 h-4", fill: "none", stroke: "currentColor", viewBox: "0 0 24 24", children: /* @__PURE__ */ jsxRuntimeExports.jsx("path", { strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: 2, d: "M12 4v16m8-8H4" }) }) })
-      ] }),
-      !pushGranted && !isNativeMobile && supportsBrowserNotifications && /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "p-2 border-b border-dark-700 bg-indigo-900/10", children: /* @__PURE__ */ jsxRuntimeExports.jsxs("button", { onClick: handleEnablePush, className: "w-full text-[10px] bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-1.5 rounded-lg flex items-center justify-center gap-1.5 transition-all hover:shadow-lg hover:shadow-indigo-500/20 active:scale-95", children: [
-        /* @__PURE__ */ jsxRuntimeExports.jsx("svg", { className: "w-3.5 h-3.5", fill: "none", stroke: "currentColor", viewBox: "0 0 24 24", children: /* @__PURE__ */ jsxRuntimeExports.jsx("path", { strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: 2, d: "M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" }) }),
-        "Enable Notifications"
-      ] }) }),
-      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "p-3 border-b border-dark-700 bg-dark-900/20", children: [
-        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "relative", children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsx(
-            "input",
-            {
-              className: "w-full bg-dark-900 border border-dark-700 rounded-lg pl-8 pr-4 py-1.5 text-xs outline-none focus:border-purple-500 transition-all placeholder-slate-600",
-              placeholder: "Find ID or Room...",
-              value: searchQuery,
-              onChange: (e) => handleSearchUsers(e.target.value)
-            }
-          ),
-          /* @__PURE__ */ jsxRuntimeExports.jsx("svg", { className: "w-3.5 h-3.5 absolute left-2.5 top-2 text-slate-600", fill: "none", stroke: "currentColor", viewBox: "0 0 24 24", children: /* @__PURE__ */ jsxRuntimeExports.jsx("path", { strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: 2, d: "M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" }) })
-        ] }),
-        searchResults.length > 0 && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "absolute left-2 right-2 mt-1 z-50 bg-dark-800 border border-dark-600 rounded-xl shadow-2xl overflow-hidden animate-slideDown", children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "p-2 border-b border-dark-700 flex justify-between items-center bg-dark-900/50", children: [
-            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-[9px] font-bold text-slate-500 uppercase", children: "Search Results" }),
-            /* @__PURE__ */ jsxRuntimeExports.jsx("button", { onClick: () => setSearchResults([]), className: "text-slate-500 hover:text-white", children: "X" })
-          ] }),
-          /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "max-h-60 overflow-y-auto", children: searchResults.map((u) => /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { onClick: () => startDM(u.id), className: "px-3 py-2 hover:bg-purple-900/20 cursor-pointer flex items-center gap-2 border-b border-dark-700/50 last:border-0 transition-colors group", children: [
-            /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "w-6 h-6 bg-dark-700 group-hover:bg-purple-600 rounded-full flex items-center justify-center text-[9px] font-bold text-slate-400 group-hover:text-white transition-colors", children: u.username.substring(0, 2).toUpperCase() }),
-            /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex flex-col", children: [
-              /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "text-xs font-medium", children: [
-                "@",
-                u.username
-              ] }),
-              /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-[9px] text-slate-500", children: "Click to start DM" })
-            ] })
-          ] }, u.id)) })
-        ] })
-      ] }),
-      isCreating && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "m-3 p-3 bg-dark-800 rounded-xl border border-purple-500/30 animate-fadeIn shadow-lg", children: [
-        /* @__PURE__ */ jsxRuntimeExports.jsx(
-          "input",
-          {
-            autoFocus: true,
-            className: "w-full bg-dark-950 border border-dark-700 rounded-lg px-3 py-2 text-xs mb-3 focus:border-purple-500 outline-none",
-            placeholder: "My awesome room...",
-            value: newRoomName,
-            onChange: (e) => setNewRoomName(e.target.value),
-            onKeyDown: (e) => {
-              if (e.key === "Enter") handleCreateRoom();
-              if (e.key === "Escape") setIsCreating(false);
-            }
-          }
-        ),
-        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center mb-3 group cursor-pointer", onClick: () => setIsPrivateRoom(!isPrivateRoom), children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: `w-3.5 h-3.5 rounded border flex items-center justify-center mr-2 transition-colors ${isPrivateRoom ? "bg-purple-600 border-purple-600" : "border-dark-600 bg-dark-900/50"}`, children: isPrivateRoom && /* @__PURE__ */ jsxRuntimeExports.jsx("svg", { className: "w-2.5 h-2.5 text-white", fill: "currentColor", viewBox: "0 0 20 20", children: /* @__PURE__ */ jsxRuntimeExports.jsx("path", { fillRule: "evenodd", d: "M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z", clipRule: "evenodd" }) }) }),
-          /* @__PURE__ */ jsxRuntimeExports.jsx("label", { className: "text-[10px] text-slate-400 cursor-pointer group-hover:text-slate-200", children: "Private (Invite Only)" })
-        ] }),
-        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex gap-2 justify-end", children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsx("button", { onClick: () => {
-            setIsCreating(false);
-            setIsPrivateRoom(false);
-          }, className: "text-[10px] py-1.5 px-3 rounded-lg hover:bg-dark-700 text-slate-400 transition-colors", children: "Cancel" }),
-          /* @__PURE__ */ jsxRuntimeExports.jsx("button", { onClick: handleCreateRoom, className: "text-[10px] py-1.5 px-3 bg-purple-600 hover:bg-purple-500 rounded-lg text-white font-bold transition-all shadow-md", children: "Create Room" })
-        ] })
-      ] }),
-      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex-1 overflow-y-auto px-2 space-y-1 custom-scrollbar", children: [
-        /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "text-[10px] font-bold text-slate-500 uppercase tracking-wider px-3 py-2 mt-2", children: t("chat.rooms") }),
-        rooms.filter((r) => r.type === "public" || r.type === "private").map((room) => /* @__PURE__ */ jsxRuntimeExports.jsx(
-          "div",
-          {
-            onClick: () => {
-              setActiveRoomId(room.id);
-              setRooms((prev) => prev.map((r) => r.id === room.id ? { ...r, unreadCount: 0 } : r));
-            },
-            className: `p-3 rounded-lg cursor-pointer flex flex-col transition-colors ${activeRoomId === room.id ? "bg-purple-600 text-white shadow-lg shadow-purple-900/20" : "hover:bg-dark-700 text-slate-300"}`,
-            children: /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "font-bold text-sm flex items-center gap-2 relative", children: [
-              /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "opacity-70 text-xs", children: room.type === "public" ? "#" : "[P]" }),
-              " ",
-              room.name,
-              (room.unreadCount ?? 0) > 0 && activeRoomId !== room.id && /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "w-2 h-2 bg-red-500 rounded-full animate-pulse ml-auto" })
-            ] })
-          },
-          room.id
-        )),
-        /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "text-[10px] font-bold text-slate-500 uppercase tracking-wider px-3 py-2 mt-4", children: "Direct Messages" }),
-        rooms.filter((r) => r.type === "dm").map((room) => /* @__PURE__ */ jsxRuntimeExports.jsx(
-          "div",
-          {
-            onClick: () => {
-              setActiveRoomId(room.id);
-              setRooms((prev) => prev.map((r) => r.id === room.id ? { ...r, unreadCount: 0 } : r));
-            },
-            className: `p-3 rounded-lg cursor-pointer flex flex-col transition-colors ${activeRoomId === room.id ? "bg-indigo-600 text-white shadow-lg" : "hover:bg-dark-700 text-slate-300"}`,
-            children: /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "font-bold text-sm flex items-center gap-2 relative", children: [
-              /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "w-2 h-2 rounded-full bg-green-500" }),
-              room.name.replace(user.username, "").replace(" & ", "").trim() || "Chat",
-              (room.unreadCount ?? 0) > 0 && activeRoomId !== room.id && /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "w-2 h-2 bg-red-500 rounded-full animate-pulse ml-auto" })
-            ] })
-          },
-          room.id
-        )),
-        rooms.length === 0 && /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "text-xs text-slate-500 p-4 text-center italic", children: t("chat.no_rooms") })
-      ] })
-    ] }),
-    /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: `flex-1 flex flex-col bg-dark-900 ${!activeRoomId ? "hidden" : "flex"} ${showParticipants ? "pr-64" : "pr-0"} transition-all duration-300`, children: !activeRoomId ? /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex-1 flex flex-col items-center justify-center text-slate-600 opacity-50", children: [
-      /* @__PURE__ */ jsxRuntimeExports.jsx("svg", { className: "w-16 h-16 mb-4", fill: "none", stroke: "currentColor", viewBox: "0 0 24 24", children: /* @__PURE__ */ jsxRuntimeExports.jsx("path", { strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: 1.5, d: "M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8S21 7.582 21 12z" }) }),
-      /* @__PURE__ */ jsxRuntimeExports.jsx("p", { children: "Select a room to start chatting" })
-    ] }) : (() => {
-      const room = rooms.find((r) => r.id === activeRoomId);
-      if (!room) return null;
-      const isOwner = room.owner === user?.id;
-      const isDM = room.type === "dm";
-      const cleanName = isDM ? room.name.replace(user?.username || "", "").replace(" & ", "").replace(user?.username || "", "").trim() : room.name;
-      return /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
-        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "h-14 border-b border-dark-700 flex items-center px-4 bg-dark-800 justify-between shrink-0 shadow-md", children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-3 min-w-0", children: [
-            /* @__PURE__ */ jsxRuntimeExports.jsx("button", { onClick: () => setActiveRoomId(null), className: "md:hidden p-1 text-slate-400 hover:text-white hover:bg-dark-700 rounded-lg transition-all active:scale-90", children: /* @__PURE__ */ jsxRuntimeExports.jsx("svg", { className: "w-5 h-5", fill: "none", stroke: "currentColor", viewBox: "0 0 24 24", children: /* @__PURE__ */ jsxRuntimeExports.jsx("path", { strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: 2, d: "M15 19l-7-7 7-7" }) }) }),
-            /* @__PURE__ */ jsxRuntimeExports.jsxs("h3", { className: "font-bold flex items-center gap-2 truncate", children: [
-              room.type === "dm" ? /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "w-6 h-6 rounded-full bg-gradient-to-tr from-indigo-500 to-purple-500 flex items-center justify-center text-[10px] shadow-lg font-black text-white shrink-0", children: cleanName.substring(0, 1).toUpperCase() }) : /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-slate-500 text-lg font-mono", children: "#" }),
-              /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex flex-col truncate", children: [
-                /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "truncate text-sm md:text-base text-slate-100 font-bold tracking-tight", children: cleanName }),
-                (room.type === "private" || isOwner) && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-1.5 -mt-0.5", children: [
-                  room.type === "private" && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-[8px] text-orange-400/80 flex items-center gap-0.5 uppercase tracking-tighter", children: "Private" }),
-                  isOwner && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-[8px] text-purple-400 font-bold flex items-center gap-0.5 uppercase tracking-tighter", children: "Owner" })
-                ] })
-              ] })
-            ] })
-          ] }),
-          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex gap-1.5 items-center shrink-0 ml-2", children: [
-            /* @__PURE__ */ jsxRuntimeExports.jsx(
-              "button",
-              {
-                onClick: () => {
-                  console.log("Toggling participants panel:", !showParticipants);
-                  setShowParticipants(!showParticipants);
-                },
-                className: `p-2 rounded-lg transition-all active:scale-95 ${showParticipants ? "bg-purple-600/20 text-purple-400 border border-purple-500/30" : "text-slate-400 hover:bg-dark-700"}`,
-                title: "View Members",
-                children: /* @__PURE__ */ jsxRuntimeExports.jsx("svg", { className: "w-5 h-5", fill: "none", stroke: "currentColor", viewBox: "0 0 24 24", children: /* @__PURE__ */ jsxRuntimeExports.jsx("path", { strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: 2, d: "M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" }) })
-              }
-            ),
-            room.type === "private" && isOwner && /* @__PURE__ */ jsxRuntimeExports.jsxs(
-              "button",
-              {
-                onClick: () => setChatModal({ type: "invite" }),
-                className: "bg-purple-600 hover:bg-purple-500 text-white text-[10px] font-bold px-2 py-1.5 rounded-lg flex items-center gap-1 shadow-sm transition-colors active:scale-95",
-                children: [
-                  /* @__PURE__ */ jsxRuntimeExports.jsx("svg", { className: "w-3.5 h-3.5", fill: "none", stroke: "currentColor", viewBox: "0 0 24 24", children: /* @__PURE__ */ jsxRuntimeExports.jsx("path", { strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: 2, d: "M12 6v6m0 0v6m0-6h6m-6 0H6" }) }),
-                  "Invite"
-                ]
-              }
-            ),
-            isOwner && room.id !== "global-lobby" && /* @__PURE__ */ jsxRuntimeExports.jsxs(
-              "button",
-              {
-                onClick: () => setChatModal({ type: "confirm_delete" }),
-                className: "bg-red-900/40 hover:bg-red-600 border border-red-700/50 text-red-100 text-[10px] font-bold px-2 py-1.5 rounded-lg flex items-center gap-1 shadow-sm transition-all active:scale-95",
-                title: "Delete Room",
-                children: [
-                  /* @__PURE__ */ jsxRuntimeExports.jsx("svg", { className: "w-3.5 h-3.5", fill: "none", stroke: "currentColor", viewBox: "0 0 24 24", children: /* @__PURE__ */ jsxRuntimeExports.jsx("path", { strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: 2, d: "M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" }) }),
-                  "Close"
-                ]
-              }
-            ),
-            /* @__PURE__ */ jsxRuntimeExports.jsx("button", { onClick: onClose, className: "text-slate-400 hover:text-white hidden md:block p-1.5 transition-colors", children: "X" })
-          ] })
-        ] }),
-        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex-1 overflow-y-auto p-3 space-y-3 custom-scrollbar", children: [
-          messages.map((msg, i) => {
-            const isMe = msg.senderId === user.id;
-            const showAvatar = i === 0 || messages[i - 1].senderId !== msg.senderId;
-            return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: `flex gap-2 group ${isMe ? "flex-row-reverse" : ""}`, children: [
-              /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: `w-7 h-7 rounded-full shrink-0 flex items-center justify-center text-[9px] font-bold ${showAvatar ? isMe ? "bg-purple-600" : "bg-slate-600" : "opacity-0"}`, children: msg.senderName.substring(0, 2).toUpperCase() }),
-              /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: `flex flex-col max-w-[80%] ${isMe ? "items-end" : "items-start"}`, children: [
-                showAvatar && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-[9px] text-slate-500 mb-0.5 px-1", children: msg.senderName }),
-                /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-2 group/bubble", children: [
-                  isMe && !editingMessageId && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: `flex items-center gap-1 opacity-0 group-hover/bubble:opacity-100 transition-opacity ${isMe ? "flex-row" : "flex-row-reverse"}`, children: [
-                    /* @__PURE__ */ jsxRuntimeExports.jsx(
-                      "button",
-                      {
-                        onClick: () => {
-                          setEditingMessageId(msg.id);
-                          setEditBuffer(msg.content.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#039;/g, "'").replace(/&amp;/g, "&"));
-                        },
-                        className: "p-1 text-slate-500 hover:text-purple-400 hover:bg-purple-500/10 rounded transition-colors",
-                        title: "Edit",
-                        children: /* @__PURE__ */ jsxRuntimeExports.jsx("svg", { className: "w-3.5 h-3.5", fill: "none", stroke: "currentColor", viewBox: "0 0 24 24", children: /* @__PURE__ */ jsxRuntimeExports.jsx("path", { strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: 2, d: "M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" }) })
-                      }
-                    ),
-                    /* @__PURE__ */ jsxRuntimeExports.jsx(
-                      "button",
-                      {
-                        onClick: () => setChatModal({ type: "confirm_delete_message", data: { messageId: msg.id } }),
-                        className: "p-1 text-slate-500 hover:text-red-400 hover:bg-red-500/10 rounded transition-colors",
-                        title: "Delete",
-                        children: /* @__PURE__ */ jsxRuntimeExports.jsx("svg", { className: "w-3.5 h-3.5", fill: "none", stroke: "currentColor", viewBox: "0 0 24 24", children: /* @__PURE__ */ jsxRuntimeExports.jsx("path", { strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: 2, d: "M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" }) })
-                      }
-                    )
-                  ] }),
-                  isOwner && !isMe && !editingMessageId && /* @__PURE__ */ jsxRuntimeExports.jsx(
-                    "button",
-                    {
-                      onClick: () => setChatModal({ type: "confirm_delete_message", data: { messageId: msg.id } }),
-                      className: "opacity-0 group-hover/bubble:opacity-100 p-1 text-slate-500 hover:text-red-400 hover:bg-red-500/10 rounded transition-opacity",
-                      title: "Admin Delete",
-                      children: /* @__PURE__ */ jsxRuntimeExports.jsx("svg", { className: "w-3.5 h-3.5", fill: "none", stroke: "currentColor", viewBox: "0 0 24 24", children: /* @__PURE__ */ jsxRuntimeExports.jsx("path", { strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: 2, d: "M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" }) })
-                    }
-                  ),
-                  /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: `px-3 py-1.5 rounded-xl text-sm leading-relaxed break-all ${isMe ? "bg-purple-600 text-white rounded-tr-sm" : "bg-dark-700 text-slate-200 rounded-tl-sm"}`, children: editingMessageId === msg.id ? /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex flex-col gap-2 min-w-[180px]", children: [
-                    /* @__PURE__ */ jsxRuntimeExports.jsx(
-                      "textarea",
-                      {
-                        autoFocus: true,
-                        className: "bg-dark-800 text-white p-2 rounded border border-purple-500 outline-none w-full text-xs min-h-[60px] resize-none",
-                        value: editBuffer,
-                        onChange: (e) => setEditBuffer(e.target.value),
-                        onKeyDown: (e) => {
-                          if (e.key === "Escape") setEditingMessageId(null);
-                          if (e.key === "Enter" && !e.shiftKey) {
-                            e.preventDefault();
-                            chatService.editMessage(activeRoomId, msg.id, editBuffer);
-                            setEditingMessageId(null);
-                          }
-                        }
-                      }
-                    ),
-                    /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex justify-end gap-1", children: [
-                      /* @__PURE__ */ jsxRuntimeExports.jsx("button", { onClick: () => setEditingMessageId(null), className: "text-[9px] px-2 py-1 hover:bg-white/10 rounded", children: "Cancel" }),
-                      /* @__PURE__ */ jsxRuntimeExports.jsx(
-                        "button",
-                        {
-                          onClick: () => {
-                            chatService.editMessage(activeRoomId, msg.id, editBuffer);
-                            setEditingMessageId(null);
-                          },
-                          className: "text-[9px] px-2 py-1 bg-white text-purple-600 font-bold rounded",
-                          children: "Save"
-                        }
-                      )
-                    ] })
-                  ] }) : /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
-                    (() => {
-                      const urlRegex = /(https?:\/\/[^\s]+)/g;
-                      const parts = msg.content.split(urlRegex);
-                      return parts.map((part, index) => {
-                        if (part.match(urlRegex)) {
-                          const url = part;
-                          const isImage = /\.(jpeg|jpg|gif|png|webp)$/i.test(url);
-                          const isYouTube = /youtube\.com|youtu\.be/i.test(url);
-                          const trustedDomains = ["imgur.com", "giphy.com", "gstatic.com", "youtube.com", "youtu.be", "google.com", "github.com", "hive.blog", "peakd.com", "steemit.com", "blurt.blog"];
-                          const domain = new URL(url).hostname.replace("www.", "");
-                          const isTrusted = trustedDomains.some((d) => domain === d || domain.endsWith("." + d));
-                          return /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "block mt-1 first:mt-0", children: [
-                            /* @__PURE__ */ jsxRuntimeExports.jsxs(
-                              "a",
-                              {
-                                href: url,
-                                target: "_blank",
-                                rel: "noopener noreferrer",
-                                className: `underline break-all flex items-center gap-1 ${isTrusted ? "text-blue-300" : "text-orange-400"}`,
-                                title: isTrusted ? "Trusted Domain" : "Unknown Domain - Be careful!",
-                                children: [
-                                  !isTrusted && /* @__PURE__ */ jsxRuntimeExports.jsx("svg", { className: "w-3 h-3 text-orange-400", fill: "currentColor", viewBox: "0 0 20 20", children: /* @__PURE__ */ jsxRuntimeExports.jsx("path", { fillRule: "evenodd", d: "M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z", clipRule: "evenodd" }) }),
-                                  url
-                                ]
-                              }
-                            ),
-                            isTrusted && isImage && /* @__PURE__ */ jsxRuntimeExports.jsx("img", { src: url, alt: "Shared", className: "mt-2 rounded-lg max-w-full max-h-48 border border-white/10 shadow-lg cursor-pointer hover:scale-[1.02] transition-transform" }),
-                            isTrusted && isYouTube && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "mt-2 text-[10px] text-slate-400 italic flex items-center gap-1 bg-black/20 p-2 rounded", children: [
-                              /* @__PURE__ */ jsxRuntimeExports.jsx("svg", { className: "w-3 h-3", fill: "currentColor", viewBox: "0 0 24 24", children: /* @__PURE__ */ jsxRuntimeExports.jsx("path", { d: "M23.498 6.186a3.016 3.016 0 00-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 00.502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 002.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 002.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" }) }),
-                              "YouTube Video Link"
-                            ] })
-                          ] }, index);
-                        }
-                        return /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: part }, index);
-                      });
-                    })(),
-                    msg.isEdited && /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "text-[10px] opacity-50 block mt-1 italic border-t border-white/10 pt-1", children: [
-                      "Edited ",
-                      new Date(msg.editTimestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-                    ] })
-                  ] }) })
-                ] }),
-                /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-[9px] text-slate-600 mt-0.5 px-1 opacity-70", children: new Date(msg.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) })
-              ] })
-            ] }, msg.id || i);
-          }),
-          /* @__PURE__ */ jsxRuntimeExports.jsx("div", { ref: messagesEndRef })
-        ] }),
-        /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "p-2 md:p-3 bg-dark-800 border-t border-dark-700 relative", children: /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-2 bg-dark-900 border border-dark-600 rounded-xl px-2 py-1.5 focus-within:ring-2 focus-within:ring-purple-500/50 transition-all", children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "p-1.5 text-slate-500", children: /* @__PURE__ */ jsxRuntimeExports.jsx("svg", { className: "w-5 h-5", fill: "none", stroke: "currentColor", viewBox: "0 0 24 24", children: /* @__PURE__ */ jsxRuntimeExports.jsx("path", { strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: 2, d: "M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8S21 7.582 21 12z" }) }) }),
-          /* @__PURE__ */ jsxRuntimeExports.jsx(
-            "input",
-            {
-              className: "flex-1 bg-transparent px-1 text-white placeholder-slate-600 outline-none text-sm min-w-0",
-              placeholder: room.type === "dm" ? `Message ${cleanName}...` : `Message #${room.name}...`,
-              value: inputText,
-              onChange: (e) => setInputText(e.target.value),
-              onKeyDown: (e) => e.key === "Enter" && handleSend()
-            }
-          ),
-          /* @__PURE__ */ jsxRuntimeExports.jsx(
-            "button",
-            {
-              onClick: handleSend,
-              disabled: !inputText.trim(),
-              className: "p-1.5 bg-purple-600 hover:bg-purple-500 text-white rounded-lg transition-colors disabled:opacity-50 disabled:bg-dark-700 shrink-0",
-              children: /* @__PURE__ */ jsxRuntimeExports.jsx("svg", { className: "w-4 h-4", fill: "none", stroke: "currentColor", viewBox: "0 0 24 24", children: /* @__PURE__ */ jsxRuntimeExports.jsx("path", { strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: 2, d: "M12 19l9 2-9-18-9 18 9-2zm0 0v-8" }) })
-            }
-          )
-        ] }) })
-      ] });
-    })() }),
-    activeRoomId && showParticipants && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "absolute right-0 top-0 bottom-0 w-64 bg-dark-800 border-l border-dark-700 flex flex-col z-50 shadow-2xl", children: [
-      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "p-4 border-b border-dark-700 flex justify-between items-center bg-dark-900/50", children: [
-        /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "font-bold text-[10px] uppercase tracking-wider text-slate-500", children: "Participants" }),
-        /* @__PURE__ */ jsxRuntimeExports.jsx("button", { onClick: () => setShowParticipants(false), className: "text-slate-500 hover:text-white", children: "X" })
-      ] }),
-      /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex-1 overflow-y-auto p-4 space-y-4 custom-scrollbar", children: (() => {
-        const currentRoom = rooms.find((r) => r.id === activeRoomId);
-        const members = currentRoom?.memberDetails;
-        console.log("Room participants debug:", {
-          roomId: activeRoomId,
-          room: currentRoom,
-          memberDetails: members,
-          memberCount: members?.length
-        });
-        if (!members || members.length === 0) {
-          return /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "text-center text-slate-500 text-sm py-8", children: "No participants found" });
-        }
-        return members.map((member) => /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex flex-col gap-2 p-2 rounded hover:bg-dark-700/50 transition-colors border border-transparent hover:border-dark-600", children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex justify-between items-center", children: /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "text-sm flex items-center gap-2", children: [
-            /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: `w-2 h-2 rounded-full flex-shrink-0 ${member.isOnline ? "bg-green-500 shadow-[0_0_5px_rgba(34,197,94,0.6)]" : "bg-slate-600"}`, title: member.isOnline ? "Online" : "Offline" }),
-            /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: `${member.id === user?.id ? "text-purple-400 font-bold" : "text-white"}`, children: [
-              "@",
-              member.username
-            ] }),
-            rooms.find((r) => r.id === activeRoomId)?.owner === member.id && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "ml-1 text-[8px] bg-orange-900/30 border border-orange-500/30 px-1 rounded text-orange-400 flex-shrink-0", children: "Owner" })
-          ] }) }),
-          member.id !== user?.id && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex gap-1 mt-1", children: [
-            rooms.find((r) => r.id === activeRoomId)?.type !== "dm" && /* @__PURE__ */ jsxRuntimeExports.jsx(
-              "button",
-              {
-                onClick: () => {
-                  startDM(member.id);
-                  setShowParticipants(false);
-                },
-                className: "flex-1 text-[9px] bg-blue-900/40 border border-blue-600 hover:bg-blue-800 px-1.5 py-1 rounded text-blue-200 hover:text-white transition-colors font-bold",
-                children: "DM"
-              }
-            ),
-            rooms.find((r) => r.id === activeRoomId)?.owner === user?.id && /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
-              /* @__PURE__ */ jsxRuntimeExports.jsx("button", { onClick: () => {
-                chatService.muteUser(activeRoomId, member.id);
-                showNotification(`User @${member.username} muted`, "info");
-              }, className: "flex-1 text-[9px] bg-dark-900 border border-dark-600 hover:bg-slate-700 px-1.5 py-1 rounded text-slate-400 hover:text-white transition-colors", children: "Mute" }),
-              /* @__PURE__ */ jsxRuntimeExports.jsx("button", { onClick: () => setChatModal({ type: "confirm_kick", data: member }), className: "flex-1 text-[9px] bg-dark-900 border border-dark-600 hover:bg-red-900/20 px-1.5 py-1 rounded text-slate-400 hover:text-red-400 transition-colors", children: "Kick" }),
-              /* @__PURE__ */ jsxRuntimeExports.jsx("button", { onClick: () => setChatModal({ type: "confirm_ban", data: member }), className: "flex-1 text-[9px] bg-red-900/40 border border-red-700 hover:bg-red-800 px-1.5 py-1 rounded text-white transition-colors font-bold", children: "Ban" })
-            ] })
-          ] })
-        ] }, member.id));
-      })() })
-    ] }),
-    chatModal && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "fixed inset-0 z-[100] flex items-center justify-center p-4", children: [
-      /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "absolute inset-0 bg-dark-950/80 backdrop-blur-sm", onClick: () => setChatModal(null) }),
-      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "relative w-full max-w-xs bg-dark-800 border border-dark-600 rounded-2xl shadow-2xl p-6 animate-fadeIn", children: [
-        /* @__PURE__ */ jsxRuntimeExports.jsxs("h4", { className: "text-lg font-bold mb-2", children: [
-          chatModal.type === "invite" && "Invite Member",
-          chatModal.type === "confirm_delete" && "Delete Room?",
-          chatModal.type === "confirm_kick" && `Kick @${chatModal.data?.username}?`,
-          chatModal.type === "confirm_ban" && `Ban @${chatModal.data?.username}?`,
-          chatModal.type === "confirm_delete_message" && "Delete Message?"
-        ] }),
-        /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "text-sm text-slate-400 mb-6 font-medium", children: [
-          chatModal.type === "invite" && "Type the username of the person you want to invite to this private room.",
-          chatModal.type === "confirm_delete" && "This action is permanent. All messages and room history will be lost.",
-          chatModal.type === "confirm_kick" && "This user will be removed from the room but can rejoin if it is a public room.",
-          chatModal.type === "confirm_ban" && "This user will be permanently banned from this room.",
-          chatModal.type === "confirm_delete_message" && "This message will be permanently removed for everyone."
-        ] }),
-        chatModal.type === "invite" && /* @__PURE__ */ jsxRuntimeExports.jsx("input", { autoFocus: true, className: "w-full bg-dark-900 border border-dark-700 rounded-lg px-4 py-2 text-white mb-6 outline-none focus:border-purple-500", placeholder: "Username...", value: modalInput, onChange: (e) => setModalInput(e.target.value), onKeyDown: (e) => e.key === "Enter" && handleModalAction() }),
-        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex gap-3", children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsx("button", { onClick: () => {
-            setChatModal(null);
-            setModalInput("");
-          }, className: "flex-1 py-2 rounded-lg bg-dark-700 hover:bg-dark-600 text-slate-300 font-bold transition-all", children: "Cancel" }),
-          /* @__PURE__ */ jsxRuntimeExports.jsx("button", { onClick: handleModalAction, className: `flex-1 py-2 rounded-lg font-bold transition-all ${chatModal.type === "invite" ? "bg-purple-600 hover:bg-purple-500" : "bg-red-600 hover:bg-red-500"} text-white`, children: chatModal.type === "invite" ? "Invite" : "Confirm" })
         ] })
       ] })
     ] })
@@ -17730,7 +20025,10 @@ function QRCodeSVG(props) {
 class BridgeService {
   constructor() {
     this.socket = null;
-    this.serverUrl = "https://chat.gravitywallet.drakernoise.com";
+    this.serverUrl = BRIDGE_SERVER_URL;
+    // Sent again on every reconnect: a new connection is a new socket, which the
+    // server has not seen join the session.
+    this.joinPayload = null;
     this.sessionId = null;
     this.sharedKey = null;
     this.myKeyPair = null;
@@ -17762,6 +20060,7 @@ class BridgeService {
     });
     this.socket.on("connect", () => {
       this.addLog("Socket connected successfully");
+      if (this.joinPayload) this.socket?.emit("bridge_join", this.joinPayload);
       this.onStatusChange?.("connected");
     });
     this.socket.on("connect_error", (err) => {
@@ -17817,11 +20116,17 @@ class BridgeService {
     if (!this.socket) await this.init();
     this.myKeyPair = await generateEncryptionKeys();
     const myPubB64 = await exportKeyToBase64(this.myKeyPair.publicKey);
-    const extPubKey = await importKeyFromBase64(extPubKeyB64, "public");
+    const extPubKey = await importKeyFromBase64(extPubKeyB64);
     this.sharedKey = await deriveSharedSecret(this.myKeyPair.privateKey, extPubKey);
     this.addLog(`Joining bridge room: ${this.sessionId} with publicKey`);
-    this.socket?.emit("bridge_join", { sessionId: this.sessionId, publicKey: myPubB64 });
+    this.joinSession(this.sessionId, myPubB64);
     this.addLog("Sent bridge_join event");
+  }
+  // Joins now if connected; otherwise the connect handler sends it, so the
+  // server never sees the same join twice.
+  joinSession(sessionId, publicKey) {
+    this.joinPayload = { sessionId, publicKey };
+    if (this.socket?.connected) this.socket.emit("bridge_join", this.joinPayload);
   }
   async sendResponse(response) {
     if (!this.socket || !this.sharedKey || !this.sessionId) return;
@@ -17836,14 +20141,14 @@ class BridgeService {
     this.myKeyPair = await generateEncryptionKeys();
     const myPubB64 = await exportKeyToBase64(this.myKeyPair.publicKey);
     this.addLog(`Extension joining bridge room: ${this.sessionId}`);
-    this.socket?.emit("bridge_join", { sessionId: this.sessionId, publicKey: myPubB64 });
+    this.joinSession(this.sessionId, myPubB64);
     return `gravity:bridge:${this.sessionId}:${myPubB64}`;
   }
   async waitForSigner() {
     return new Promise((resolve) => {
       this.socket?.once("bridge_signer_ready", async (data) => {
         if (this.myKeyPair) {
-          const signerPubKey = await importKeyFromBase64(data.publicKey, "public");
+          const signerPubKey = await importKeyFromBase64(data.publicKey);
           this.sharedKey = await deriveSharedSecret(this.myKeyPair.privateKey, signerPubKey);
           this.addLog("Shared key derived with signer");
           resolve();
@@ -18029,7 +20334,6 @@ function AppContent() {
   const buildBridgeSyncPayload = (accounts) => ({
     timestamp: Date.now(),
     accounts,
-    chatIdentity: chatService.getSyncIdentity() || void 0,
     settings: {
       useGoogleAuth: walletState.useGoogleAuth,
       useBiometrics: walletState.useBiometrics,
@@ -18231,16 +20535,8 @@ function AppContent() {
     };
   }, []);
   reactExports.useEffect(() => {
-    chatService.init();
-    const chatListener = (_roomId, message) => {
-      const myUser = chatService.getCurrentUser();
-      if (myUser && message.senderId !== myUser.id) {
-        showNotification(`${message.senderName}: ${message.content.substring(0, 50)}${message.content.length > 50 ? "..." : ""}`, "info");
-      }
-    };
-    chatService.addMessageListener(chatListener);
-    return () => chatService.removeMessageListener(chatListener);
-  }, [showNotification]);
+    clearLegacyChatData();
+  }, []);
   reactExports.useEffect(() => {
     bridgeService.onValidatePIN = async (pin) => {
       try {
@@ -18494,16 +20790,6 @@ function AppContent() {
       useTOTP: payload.settings?.useTOTP ?? walletState.useTOTP,
       encryptedMaster: walletState.encryptedMaster || mergedAccounts.length > 0
     };
-    if (payload.chatIdentity) {
-      await storageService.setItem("gravity_chat_key", payload.chatIdentity.privateKey);
-      await storageService.setItem("gravity_chat_pub", payload.chatIdentity.publicKey);
-      localStorage.setItem("gravity_chat_username", payload.chatIdentity.username);
-      localStorage.setItem("gravity_chat_registration", JSON.stringify({
-        id: payload.chatIdentity.id,
-        username: payload.chatIdentity.username,
-        timestamp: payload.timestamp
-      }));
-    }
     setWalletState(nextState);
     if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.session) {
       chrome.storage.session.set({ session_accounts: mergedAccounts });
@@ -18753,7 +21039,7 @@ function AppContent() {
     ),
     /* @__PURE__ */ jsxRuntimeExports.jsxs("main", { className: "flex-1 flex flex-col min-w-0 h-full overflow-hidden relative bg-dark-900", children: [
       /* @__PURE__ */ jsxRuntimeExports.jsxs("header", { className: "h-14 border-b border-dark-700 flex items-center justify-between px-4 bg-dark-800 shadow-md z-10", children: [
-        /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex items-center gap-2", children: currentView === ViewState.LANDING ? /* @__PURE__ */ jsxRuntimeExports.jsx("h1", { className: "font-bold tracking-wider text-sm", children: t("sidebar.home").toUpperCase() }) : currentView === ViewState.MANAGE ? /* @__PURE__ */ jsxRuntimeExports.jsx("h1", { className: "font-bold tracking-wider text-sm text-slate-200", children: t("settings.title").toUpperCase() }) : currentView === ViewState.HELP ? /* @__PURE__ */ jsxRuntimeExports.jsx("h1", { className: "font-bold tracking-wider text-sm text-slate-200", children: t("help.title").toUpperCase() }) : currentView === ViewState.CHAT ? /* @__PURE__ */ jsxRuntimeExports.jsx("h1", { className: "font-bold tracking-wider text-sm text-purple-400", children: "GRAVITY CHAT" }) : /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex items-center gap-2", children: currentView === ViewState.LANDING ? /* @__PURE__ */ jsxRuntimeExports.jsx("h1", { className: "font-bold tracking-wider text-sm", children: t("sidebar.home").toUpperCase() }) : currentView === ViewState.MANAGE ? /* @__PURE__ */ jsxRuntimeExports.jsx("h1", { className: "font-bold tracking-wider text-sm text-slate-200", children: t("settings.title").toUpperCase() }) : currentView === ViewState.HELP ? /* @__PURE__ */ jsxRuntimeExports.jsx("h1", { className: "font-bold tracking-wider text-sm text-slate-200", children: t("help.title").toUpperCase() }) : /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
           /* @__PURE__ */ jsxRuntimeExports.jsx(
             "img",
             {
@@ -18768,11 +21054,11 @@ function AppContent() {
           ] })
         ] }) }),
         /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-2", children: [
-          currentView !== ViewState.CHAT && web3Context && currentView !== ViewState.LANDING && isContextRelevant(web3Context, activeChain) && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "text-xs bg-green-900/50 text-green-400 px-2 py-1 rounded border border-green-800 flex items-center gap-1", children: [
+          web3Context && currentView !== ViewState.LANDING && isContextRelevant(web3Context, activeChain) && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "text-xs bg-green-900/50 text-green-400 px-2 py-1 rounded border border-green-800 flex items-center gap-1", children: [
             /* @__PURE__ */ jsxRuntimeExports.jsx("svg", { className: "w-3 h-3", fill: "none", stroke: "currentColor", viewBox: "0 0 24 24", children: /* @__PURE__ */ jsxRuntimeExports.jsx("path", { strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: 2, d: "M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" }) }),
             web3Context
           ] }),
-          currentView !== ViewState.CHAT && /* @__PURE__ */ jsxRuntimeExports.jsx(
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
             "button",
             {
               onClick: () => setShowImport(true),
@@ -18838,13 +21124,7 @@ function AppContent() {
             onChainChange: handleChainChange
           }
         ),
-        currentView === ViewState.HELP && /* @__PURE__ */ jsxRuntimeExports.jsx(HelpView, {}),
-        currentView === ViewState.CHAT && /* @__PURE__ */ jsxRuntimeExports.jsx(
-          ChatView,
-          {
-            onClose: () => setCurrentView(ViewState.LANDING)
-          }
-        )
+        currentView === ViewState.HELP && /* @__PURE__ */ jsxRuntimeExports.jsx(HelpView, {})
       ] })
     ] }),
     showImport && /* @__PURE__ */ jsxRuntimeExports.jsx(

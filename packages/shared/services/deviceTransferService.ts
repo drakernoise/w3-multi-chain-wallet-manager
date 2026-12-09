@@ -1,4 +1,5 @@
 import { io, Socket } from 'socket.io-client';
+import { BRIDGE_SERVER_URL } from '../config/bridgeConfig';
 import {
   decryptMessage,
   deriveSharedSecret,
@@ -9,7 +10,6 @@ import {
 } from './cryptoService';
 import { SyncPayload } from '../types';
 
-const BRIDGE_SERVER_URL = 'https://chat.gravitywallet.drakernoise.com';
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const CODE_LENGTH = 10;
 

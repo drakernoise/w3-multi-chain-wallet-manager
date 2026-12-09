@@ -8,43 +8,22 @@ import { refreshHistoryForAccounts, refreshHistoryFromSession } from './history'
 
 declare var chrome: any;
 
-// === OFFSCREEN MANAGEMENT ===
-// IMPORTANT: Path must match what Vite outputs. If using base: './', it might be valid.
-// But check logical path. Offscreen creates document relative to extension root.
-const OFFSCREEN_DOCUMENT_PATH = 'src/offscreen/offscreen.html';
-
-async function setupOffscreenDocument(path: string) {
+// Clears what the removed chat feature left on installs that had it: a keep-alive
+// alarm, stored credentials, a push subscription and the unread badge.
+chrome.runtime.onInstalled.addListener(async () => {
     try {
-        // Guard: offscreen API may be unavailable in some environments
+        chrome.alarms.clear('offscreenKeepAlive');
+        await chrome.storage.local.remove(['gravity_chat_creds', 'gravity_push_sub']);
+        chrome.action.setBadgeText({ text: '' });
         // @ts-ignore
-        if (!chrome.offscreen) return;
-        // @ts-ignore
-        if (await chrome.offscreen.hasDocument()) return;
-        // @ts-ignore
-        await chrome.offscreen.createDocument({
-            url: path,
-            reasons: ['BLOBS'],
-            justification: 'Keep WebSocket connection alive for chat notifications'
-        });
+        const subscription = await self.registration?.pushManager?.getSubscription();
+        await subscription?.unsubscribe();
     } catch (e) {
-        console.warn("Gravity: Failed to create offscreen document", e);
+        console.warn('Gravity: could not remove the old chat data', e);
     }
-}
+});
 
-
-
-// Initialize Offscreen setup
-// @ts-ignore
-if (chrome.offscreen) {
-    setupOffscreenDocument(OFFSCREEN_DOCUMENT_PATH);
-}
-
-// Keep-Alive Alarm for Offscreen (Ensures connection is stable)
-chrome.alarms.create('offscreenKeepAlive', { periodInMinutes: 1 });
 chrome.alarms.onAlarm.addListener((alarm: any) => {
-    if (alarm.name === 'offscreenKeepAlive') {
-        setupOffscreenDocument(OFFSCREEN_DOCUMENT_PATH);
-    }
     if (alarm.name === 'rpcBenchmark') {
         runBenchmark();
     }
@@ -104,7 +83,6 @@ const ensurePeriodicAlarm = (name: string, periodInMinutes: number) => {
 ensurePeriodicAlarm('rpcBenchmark', 10);
 ensurePeriodicAlarm('historyRefresh', 10);
 
-let unreadCount = 0;
 
 function detectChainFromUrl(url: string = ""): string | null {
     if (!url) return null;
@@ -500,88 +478,9 @@ chrome.runtime.onMessage.addListener((request: any, sender: any, sendResponse: F
         return false;
     }
 
-    // === CHAT & OFFSCREEN LOGIC ===
-
-    // From Offscreen: New Message
-    if (request.type === 'OFFSCREEN_NEW_MESSAGE') {
-        unreadCount++;
-        updateBadge();
-        sendResponse({ ack: true });
-        return false;
-    }
-
-    // From Popup/Content: Sync Creds (Forward to Offscreen)
-    if (request.type === 'CHAT_SYNC_CREDS') {
-        // Save to storage (Offscreen can read it directly too, but pushing INIT helps wakeup)
-        chrome.storage.local.set({ gravity_chat_creds: request.data }).then(() => {
-            // Forward to Offscreen
-            chrome.runtime.sendMessage({ type: 'INIT_CHAT', creds: request.data }).catch(() => {
-                // If offscreen is asleep, creating it will auto-load from storage in its init
-                if (chrome.offscreen) setupOffscreenDocument(OFFSCREEN_DOCUMENT_PATH);
-            });
-        });
-
-        // Reset local count on login
-        unreadCount = 0;
-        chrome.action.setBadgeText({ text: '' });
-        sendResponse({ ack: true });
-        return false;
-    }
-
-    // UI Opened -> Reset Badge
-    if (request.type === 'CHAT_UI_OPENED') {
-        unreadCount = 0;
-        chrome.action.setBadgeText({ text: '' });
-        sendResponse({ ack: true });
-        return false;
-    }
-
-    // Logout
-    if (request.type === 'CHAT_LOGOUT') {
-        chrome.storage.local.remove(['gravity_chat_creds']);
-        // Tell Offscreen to disconnect
-        chrome.runtime.sendMessage({ type: 'DISCONNECT_CHAT' }).catch(() => { });
-        unreadCount = 0;
-        chrome.action.setBadgeText({ text: '' });
-        sendResponse({ ack: true });
-        return false;
-    }
-
-    // Legacy support just in case
-    if (request.type === 'UPDATE_BADGE') {
-        const count = request.count || 0;
-        if (count === 0) unreadCount = 0;
-        else unreadCount += count;
-        updateBadge();
-        sendResponse({ ack: true });
-        return false;
-    }
-
-    // === WEB PUSH UI REQUESTS (Merged from secondary listener) ===
-    if (request.type === 'CHAT_CHECK_PUSH') {
-        getExistingSubscription()
-            .then(sub => sendResponse({ success: true, subscription: sub }))
-            .catch(err => sendResponse({ success: false, error: err.toString() }));
-        return true; // Async response
-    }
-
-    if (request.type === 'CHAT_ENABLE_PUSH') {
-        manualPushSubscribe()
-            .then(sub => sendResponse({ success: true, subscription: sub }))
-            .catch(err => sendResponse({ success: false, error: err.message || err.toString() }));
-        return true; // Async response
-    }
-
     // console.log("[Gravity] Message not handled by main listener:", request.type || request.method || request);
     return false;
 });
-
-function updateBadge() {
-    const text = unreadCount > 0 ? (unreadCount > 9 ? '9+' : String(unreadCount)) : '';
-    chrome.action.setBadgeText({ text });
-    chrome.action.setBadgeBackgroundColor({ color: '#FF0000' });
-}
-
 
 async function tryAutoSign(request: any, sender: any): Promise<any | null> {
     try {
@@ -1003,98 +902,3 @@ async function openPrompt(requestId: string) {
         console.error("Gravity: Failed to open prompt", e);
     }
 }
-
-// === WEB PUSH LOGIC ===
-const VAPID_PUBLIC_KEY = 'BNXKcYc9Skxc1DN5d5LoSrm--iYct9aMr6SzoimkM0ZhKURE3cZp6MCHh03D7DYJ-j07QwZze0-peLPmne_VZcQ';
-
-function urlBase64ToUint8Array(base64String: string) {
-    const padding = '='.repeat((4 - base64String.length % 4) % 4);
-    const base64 = (base64String + padding).replace(/\-/g, '+').replace(/_/g, '/');
-    const rawData = atob(base64);
-    const outputArray = new Uint8Array(rawData.length);
-    for (let i = 0; i < rawData.length; ++i) {
-        outputArray[i] = rawData.charCodeAt(i);
-    }
-    return outputArray;
-}
-
-async function getExistingSubscription() {
-    try {
-        // @ts-ignore
-        const reg = self.registration;
-        if (!reg?.pushManager) return null;
-        return await reg.pushManager.getSubscription();
-    } catch (e) {
-        console.warn("Gravity: Failed to get subscription", e);
-        return null;
-    }
-}
-
-async function manualPushSubscribe() {
-    try {
-        // @ts-ignore
-        const reg = self.registration;
-        if (!reg || !reg.pushManager) {
-            throw new Error("PushManager not available in Service Worker context");
-        }
-
-        // Check existing first
-        let sub = await reg.pushManager.getSubscription();
-        if (sub) {
-            return sub;
-        }
-
-        // Subscribe (Requires User Gesture usually)
-        sub = await reg.pushManager.subscribe({
-            userVisibleOnly: true,
-            applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
-        });
-
-        // Save locally
-        await chrome.storage.local.set({ gravity_push_sub: JSON.stringify(sub) });
-        return sub;
-    } catch (e: any) {
-        console.error("Gravity: [Background] Push Subscription ERROR:", e.name, e.message);
-        throw e;
-    }
-}
-
-// Handler for UI requests - MERGED into main listener above
-// CHAT_CHECK_PUSH and CHAT_ENABLE_PUSH are now handled in the main onMessage listener.
-
-// === WEB PUSH LISTENER ===
-// Handler for incoming Push Notifications
-// @ts-ignore
-self.addEventListener('push', (event: any) => {
-    let data: any = {};
-    try {
-        data = event.data ? event.data.json() : {};
-    } catch (e) { }
-
-    // 1. Update Badge
-    unreadCount++;
-    chrome.action.setBadgeText({ text: unreadCount > 9 ? '9+' : String(unreadCount) });
-    chrome.action.setBadgeBackgroundColor({ color: '#FF0000' });
-
-    // 2. Show System Notification
-    const title = data.title || 'Gravity Wallet';
-    const options = {
-        body: data.body || 'New message received',
-        icon: 'icons/48.png'
-    };
-
-    // @ts-ignore
-    event.waitUntil(self.registration.showNotification(title, options));
-});
-
-// Notifications Click Handler
-// @ts-ignore
-self.addEventListener('notificationclick', (event: any) => {
-    event.notification.close();
-    chrome.windows.create({
-        url: 'index.html',
-        type: 'popup',
-        width: 450,
-        height: 620
-    });
-});

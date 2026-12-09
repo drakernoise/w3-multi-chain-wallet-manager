@@ -31,7 +31,7 @@ try {
 
         // Remove incompatible or unnecessary permissions for Firefox MV3
         if (manifest.permissions) {
-            manifest.permissions = manifest.permissions.filter(p => !['offscreen', 'windows'].includes(p));
+            manifest.permissions = manifest.permissions.filter(p => !['windows'].includes(p));
         }
 
         // Firefox strictly rejects the 'world' property in manifest.json content_scripts

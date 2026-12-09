@@ -103,7 +103,7 @@ export const SignRequest: React.FC<SignRequestProps> = ({ requestId, accounts, o
             if (auth && auth.threshold > 1) {
                 setAuthority(auth);
                 setIsMultisig(true);
-                // Initialize progress as empty for now (will be fetched from chat server later)
+                // No signatures collected yet.
                 setMultisigProgress({
                     currentWeight: 0,
                     threshold: auth.threshold,
@@ -698,8 +698,7 @@ export const SignRequest: React.FC<SignRequestProps> = ({ requestId, accounts, o
     }, [processing, loading, error, request]);
 
     const handleMultisigSign = async (account: Account) => {
-        // This is a placeholder for the actual partial signing logic
-        // It will interact with the chat server to coordinate signatures
+        // Placeholder: partial signing is not implemented yet.
         console.log(`[Multisig] Partial signing for @${account.name} on ${account.chain}`);
 
         // Return a successful but "pending" result

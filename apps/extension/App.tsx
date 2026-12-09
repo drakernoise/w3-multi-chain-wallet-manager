@@ -1,6 +1,6 @@
 import { Component, ReactNode, useState, useEffect, useRef } from 'react';
 import { Account, Chain, ViewState, WalletState, Vault } from '@types';
-import { chatService, ChatMessage } from '@services/chatService';
+import { clearLegacyChatData } from '@services/legacyChatCleanup';
 import { LockScreen } from '@components/LockScreen';
 import { Sidebar } from '@components/Sidebar';
 import { Landing } from '@components/Landing';
@@ -15,7 +15,6 @@ import { ReceiveModal } from '@components/ReceiveModal';
 import { HistoryModal } from '@components/HistoryModal';
 import { SignRequest } from '@components/SignRequest';
 import { HelpView } from '@components/HelpView';
-import { ChatView } from '@components/ChatView';
 import { BridgeModal } from '@components/BridgeModal';
 import { SyncPayload } from '@types';
 // NotificationToast is now handled by NotificationProvider
@@ -147,7 +146,6 @@ function AppContent() {
   const buildBridgeSyncPayload = (accounts: Account[]): SyncPayload => ({
     timestamp: Date.now(),
     accounts,
-    chatIdentity: chatService.getSyncIdentity() || undefined,
     settings: {
       useGoogleAuth: walletState.useGoogleAuth,
       useBiometrics: walletState.useBiometrics,
@@ -387,22 +385,9 @@ function AppContent() {
     };
   }, []);
 
-  // 1. Global Chat Listeners for Toasts
   useEffect(() => {
-    chatService.init();
-
-    // Set up a global onMessage handler for toasts
-    const chatListener = (_roomId: string, message: ChatMessage) => {
-      // If message is not from US, show toast
-      const myUser = chatService.getCurrentUser();
-      if (myUser && message.senderId !== myUser.id) {
-        showNotification(`${message.senderName}: ${message.content.substring(0, 50)}${message.content.length > 50 ? '...' : ''}`, 'info');
-      }
-    };
-
-    chatService.addMessageListener(chatListener);
-    return () => chatService.removeMessageListener(chatListener);
-  }, [showNotification]);
+    clearLegacyChatData();
+  }, []);
 
   // 1.5. Bridge PIN Validation Listener
   useEffect(() => {
@@ -705,17 +690,6 @@ function AppContent() {
       encryptedMaster: walletState.encryptedMaster || mergedAccounts.length > 0
     };
 
-    if (payload.chatIdentity) {
-      await storageService.setItem('gravity_chat_key', payload.chatIdentity.privateKey);
-      await storageService.setItem('gravity_chat_pub', payload.chatIdentity.publicKey);
-      localStorage.setItem('gravity_chat_username', payload.chatIdentity.username);
-      localStorage.setItem('gravity_chat_registration', JSON.stringify({
-        id: payload.chatIdentity.id,
-        username: payload.chatIdentity.username,
-        timestamp: payload.timestamp
-      }));
-    }
-
     setWalletState(nextState);
 
     if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.session) {
@@ -1003,8 +977,6 @@ function AppContent() {
               <h1 className="font-bold tracking-wider text-sm text-slate-200">{t('settings.title').toUpperCase()}</h1>
             ) : currentView === ViewState.HELP ? (
               <h1 className="font-bold tracking-wider text-sm text-slate-200">{t('help.title').toUpperCase()}</h1>
-            ) : currentView === ViewState.CHAT ? (
-              <h1 className="font-bold tracking-wider text-sm text-purple-400">GRAVITY CHAT</h1>
             ) : (
               <>
                 <img
@@ -1017,21 +989,19 @@ function AppContent() {
             )}
           </div>
           <div className="flex items-center gap-2">
-            {currentView !== ViewState.CHAT && web3Context && currentView !== ViewState.LANDING && isContextRelevant(web3Context, activeChain) && (
+            {web3Context && currentView !== ViewState.LANDING && isContextRelevant(web3Context, activeChain) && (
               <div className="text-xs bg-green-900/50 text-green-400 px-2 py-1 rounded border border-green-800 flex items-center gap-1">
                 <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" /></svg>
                 {web3Context}
               </div>
             )}
-            {currentView !== ViewState.CHAT && (
-              <button
-                onClick={() => setShowImport(true)}
-                className="text-xs bg-dark-700 hover:bg-dark-600 px-2 py-1 rounded text-slate-300 transition-colors"
-                title={t('header.add')}
-              >
-                {t('header.add')}
-              </button>
-            )}
+            <button
+              onClick={() => setShowImport(true)}
+              className="text-xs bg-dark-700 hover:bg-dark-600 px-2 py-1 rounded text-slate-300 transition-colors"
+              title={t('header.add')}
+            >
+              {t('header.add')}
+            </button>
           </div>
         </header>
 
@@ -1092,12 +1062,6 @@ function AppContent() {
 
           {currentView === ViewState.HELP && (
             <HelpView />
-          )}
-
-          {currentView === ViewState.CHAT && (
-            <ChatView
-              onClose={() => setCurrentView(ViewState.LANDING)}
-            />
           )}
         </div>
       </main>

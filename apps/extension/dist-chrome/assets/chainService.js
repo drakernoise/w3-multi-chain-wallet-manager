@@ -13,7 +13,6 @@ var ViewState = /* @__PURE__ */ ((ViewState2) => {
   ViewState2["MULTISIG"] = "MULTISIG";
   ViewState2["MANAGE"] = "MANAGE";
   ViewState2["HELP"] = "HELP";
-  ViewState2["CHAT"] = "CHAT";
   return ViewState2;
 })(ViewState || {});
 

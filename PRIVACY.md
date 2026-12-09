@@ -40,13 +40,11 @@ When you use Gravity with a third-party website:
 - Gravity may return the signed payload, transaction result, public key, or related response data needed for that interaction
 - Gravity does **not** share your private keys with the website
 
-## 5. Chat, sync, and pairing services
+## 5. Device pairing and transfer
 
-Some optional features, such as chat, device sync, and pairing flows, use a remote coordination server.
+Pairing a device for remote signing, and moving accounts from one device to another, go through a relay server. Everything relayed is encrypted on your devices with a key the relay never receives, so it cannot read what it passes on. It stores nothing.
 
-These services may process technical data needed to relay messages or encrypted payloads between your devices or sessions. Gravity is designed so that sensitive wallet material stays local, and sync/pairing payloads are encrypted in transit at the application layer where implemented.
-
-If you use chat or sync features, the server involved may see connection metadata such as IP address and timing information.
+The relay can see connection metadata such as IP address and timing information.
 
 ## 6. Analytics and tracking
 
@@ -58,7 +56,7 @@ Gravity may interact with third-party services and infrastructure, including:
 
 - public blockchain RPC nodes
 - dApps you choose to use
-- chat/sync coordination infrastructure used by optional features
+- the relay server used for device pairing and transfer
 
 Your use of those services is also subject to their own policies and operational practices.
 
@@ -66,7 +64,7 @@ Your use of those services is also subject to their own policies and operational
 
 We do not sell your personal data.
 
-Gravity is intended to minimize centralized collection of user data. However, information you deliberately send to blockchains, dApps, chat systems, or external services may become visible to those systems according to how they operate.
+Gravity is intended to minimize centralized collection of user data. However, information you deliberately send to blockchains, dApps, or external services may become visible to those systems according to how they operate.
 
 ## 9. Changes to this policy
 

@@ -1,4 +1,5 @@
 import { io, Socket } from "socket.io-client";
+import { BRIDGE_SERVER_URL } from "../config/bridgeConfig";
 import { SyncPayload } from '../types';
 import {
     generateEncryptionKeys,
@@ -27,7 +28,10 @@ export interface SignResponse {
 
 class BridgeService {
     private socket: Socket | null = null;
-    private serverUrl = 'https://chat.gravitywallet.drakernoise.com';
+    private serverUrl = BRIDGE_SERVER_URL;
+    // Sent again on every reconnect: a new connection is a new socket, which the
+    // server has not seen join the session.
+    private joinPayload: { sessionId: string; publicKey: string } | null = null;
     private sessionId: string | null = null;
     private sharedKey: CryptoKey | null = null;
     private myKeyPair: CryptoKeyPair | null = null;
@@ -65,6 +69,7 @@ class BridgeService {
 
         this.socket.on('connect', () => {
             this.addLog('Socket connected successfully');
+            if (this.joinPayload) this.socket?.emit('bridge_join', this.joinPayload);
             this.onStatusChange?.('connected');
         });
 
@@ -137,8 +142,15 @@ class BridgeService {
         this.sharedKey = await deriveSharedSecret(this.myKeyPair.privateKey, extPubKey);
 
         this.addLog(`Joining bridge room: ${this.sessionId} with publicKey`);
-        this.socket?.emit('bridge_join', { sessionId: this.sessionId, publicKey: myPubB64 });
+        this.joinSession(this.sessionId, myPubB64);
         this.addLog('Sent bridge_join event');
+    }
+
+    // Joins now if connected; otherwise the connect handler sends it, so the
+    // server never sees the same join twice.
+    private joinSession(sessionId: string, publicKey: string) {
+        this.joinPayload = { sessionId, publicKey };
+        if (this.socket?.connected) this.socket.emit('bridge_join', this.joinPayload);
     }
 
     public async sendResponse(response: SignResponse) {
@@ -158,7 +170,8 @@ class BridgeService {
         const myPubB64 = await exportKeyToBase64(this.myKeyPair.publicKey);
 
         this.addLog(`Extension joining bridge room: ${this.sessionId}`);
-        this.socket?.emit('bridge_join', { sessionId: this.sessionId, publicKey: myPubB64 }); // Sending publicKey here so server relays it later
+        // The public key goes with the join so the server can hand it to the signer.
+        this.joinSession(this.sessionId, myPubB64);
 
         return `gravity:bridge:${this.sessionId}:${myPubB64}`;
     }

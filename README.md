@@ -43,7 +43,7 @@ Gravity is a secure, non-custodial browser extension wallet for the **Blurt**, *
 *   **Sleek UI**: Modern, dark-themed interface with real-time feedback.
 *   **Bulk Transfers**: Send funds to multiple recipients in a single transaction.
 *   **Transaction Analysis**: View and analyze your transaction history.
-*   **Secure Messenger**: On-chain chat for Blurt, Hive, and Steem with real-time notifications.
+*   **Device Pairing**: Pair your phone with the extension to sign remotely or move accounts between devices, through an end-to-end encrypted relay.
 *   **Secure**:
     *   **Passwordless Flow**: Setup your wallet using Google OAuth or Device local keys (TPM/Secure Enclave).
     *   **2FA Support**: Integration with TOTP apps (Aegis, Google Auth).
@@ -121,7 +121,6 @@ Please read our [Security Policy](SECURITY.md) before reporting security issues.
 - [x] Password Strength Indicator
 - [x] Biometric authentication (WebAuthn)
 - [x] Multi-language support (EN, ES, FR, DE, IT)
-- [x] Secure Blockchain Messenger (Encrypted Memos)
 - [ ] Hardware wallet integration (Ledger/Trezor)
 - [ ] Mobile browser support
 - [ ] Advanced analytics dashboard
@@ -138,8 +137,6 @@ Need help? Here are your options:
 ## Help & Documentation
 
 - [Authentication & 2FA Guide](docs/AUTHENTICATION_GUIDE.en.md) | [Guía de Autenticación](docs/AUTHENTICATION_GUIDE.md)
-- [Messenger User Guide](docs/MESSENGER_GUIDE.en.md) | [Guía del Mensajero](docs/MESSENGER_GUIDE.md)
-- [Signature Verification (Advanced)](docs/SIGNATURE_VERIFICATION.md) | [FR](docs/SIGNATURE_VERIFICATION.fr.md) | [DE](docs/SIGNATURE_VERIFICATION.de.md) | [IT](docs/SIGNATURE_VERIFICATION.it.md)
 - [Security Audit Report (Red Team)](docs/SECURITY_REPORT.md)
 - [Project Setup Guide](docs/PROJECT_SETUP.md)
 

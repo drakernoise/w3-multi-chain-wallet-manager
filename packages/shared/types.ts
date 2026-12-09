@@ -10,8 +10,7 @@ export enum ViewState {
   BULK = 'BULK',
   MULTISIG = 'MULTISIG',
   MANAGE = 'MANAGE',
-  HELP = 'HELP',
-  CHAT = 'CHAT'
+  HELP = 'HELP'
 }
 
 export interface Account {
@@ -62,14 +61,6 @@ export interface MultiSigRequest {
 export interface SyncPayload {
   timestamp: number;
   accounts: Account[];
-  chatIdentity?: {
-    username: string;
-    id: string;
-    privateKey: string; // Base64 export
-    publicKey: string; // Base64 export
-    encryptionPrivateKey?: string;
-    encryptionPublicKey?: string;
-  };
   settings?: {
     useGoogleAuth?: boolean;
     useBiometrics?: boolean;
