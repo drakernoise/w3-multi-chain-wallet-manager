@@ -8,12 +8,6 @@ const config: CapacitorConfig = {
     androidScheme: 'http',
     iosScheme: 'https',
     cleartext: true
-  },
-  plugins: {
-    App: {
-      deepLinkingEnabled: true,
-      deepLinkingCustomScheme: 'gravitywallet'
-    }
   }
 };
 
