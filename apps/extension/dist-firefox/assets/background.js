@@ -133,28 +133,18 @@ const refreshHistoryFromSession = async () => {
   }
 };
 
-const OFFSCREEN_DOCUMENT_PATH = "src/offscreen/offscreen.html";
-async function setupOffscreenDocument(path) {
+chrome.runtime.onInstalled.addListener(async () => {
   try {
-    if (!chrome.offscreen) return;
-    if (await chrome.offscreen.hasDocument()) return;
-    await chrome.offscreen.createDocument({
-      url: path,
-      reasons: ["BLOBS"],
-      justification: "Keep WebSocket connection alive for chat notifications"
-    });
+    chrome.alarms.clear("offscreenKeepAlive");
+    await chrome.storage.local.remove(["gravity_chat_creds", "gravity_push_sub"]);
+    chrome.action.setBadgeText({ text: "" });
+    const subscription = await self.registration?.pushManager?.getSubscription();
+    await subscription?.unsubscribe();
   } catch (e) {
-    console.warn("Gravity: Failed to create offscreen document", e);
+    console.warn("Gravity: could not remove the old chat data", e);
   }
-}
-if (chrome.offscreen) {
-  setupOffscreenDocument(OFFSCREEN_DOCUMENT_PATH);
-}
-chrome.alarms.create("offscreenKeepAlive", { periodInMinutes: 1 });
+});
 chrome.alarms.onAlarm.addListener((alarm) => {
-  if (alarm.name === "offscreenKeepAlive") {
-    setupOffscreenDocument(OFFSCREEN_DOCUMENT_PATH);
-  }
   if (alarm.name === "rpcBenchmark") {
     runBenchmark();
   }
@@ -200,7 +190,6 @@ const ensurePeriodicAlarm = (name, periodInMinutes) => {
 };
 ensurePeriodicAlarm("rpcBenchmark", 10);
 ensurePeriodicAlarm("historyRefresh", 10);
-let unreadCount = 0;
 function detectChainFromUrl(url = "") {
   if (!url) return null;
   try {
@@ -224,6 +213,12 @@ function detectChainFromUrl(url = "") {
   } catch (e) {
     return null;
   }
+}
+function resolveRequestChain(url, request) {
+  const fromUrl = detectChainFromUrl(url);
+  if (fromUrl) return fromUrl;
+  const hint = request?.requestChain;
+  return hint === "HIVE" || hint === "BLURT" || hint === "STEEM" ? hint : null;
 }
 async function resolveBestAccountForRequest(accounts, username, detectedChain, normalizedKeyType = "") {
   const potentialAccounts = accounts.filter((a) => a.name === username);
@@ -384,7 +379,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
           console.warn("[Gravity] Failed to send auto-sign response:", e);
         }
       } else {
-        const chainHint = detectChainFromUrl(sender.url || sender.tab?.url);
+        const chainHint = resolveRequestChain(sender.url || sender.tab?.url, request);
         const normalizedRequest = { ...request, _gravityOriginalParams: originalParams };
         const reqData = {
           data: normalizedRequest,
@@ -453,61 +448,8 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     sendResponse({ ack: true });
     return false;
   }
-  if (request.type === "OFFSCREEN_NEW_MESSAGE") {
-    unreadCount++;
-    updateBadge();
-    sendResponse({ ack: true });
-    return false;
-  }
-  if (request.type === "CHAT_SYNC_CREDS") {
-    chrome.storage.local.set({ gravity_chat_creds: request.data }).then(() => {
-      chrome.runtime.sendMessage({ type: "INIT_CHAT", creds: request.data }).catch(() => {
-        if (chrome.offscreen) setupOffscreenDocument(OFFSCREEN_DOCUMENT_PATH);
-      });
-    });
-    unreadCount = 0;
-    chrome.action.setBadgeText({ text: "" });
-    sendResponse({ ack: true });
-    return false;
-  }
-  if (request.type === "CHAT_UI_OPENED") {
-    unreadCount = 0;
-    chrome.action.setBadgeText({ text: "" });
-    sendResponse({ ack: true });
-    return false;
-  }
-  if (request.type === "CHAT_LOGOUT") {
-    chrome.storage.local.remove(["gravity_chat_creds"]);
-    chrome.runtime.sendMessage({ type: "DISCONNECT_CHAT" }).catch(() => {
-    });
-    unreadCount = 0;
-    chrome.action.setBadgeText({ text: "" });
-    sendResponse({ ack: true });
-    return false;
-  }
-  if (request.type === "UPDATE_BADGE") {
-    const count = request.count || 0;
-    if (count === 0) unreadCount = 0;
-    else unreadCount += count;
-    updateBadge();
-    sendResponse({ ack: true });
-    return false;
-  }
-  if (request.type === "CHAT_CHECK_PUSH") {
-    getExistingSubscription().then((sub) => sendResponse({ success: true, subscription: sub })).catch((err) => sendResponse({ success: false, error: err.toString() }));
-    return true;
-  }
-  if (request.type === "CHAT_ENABLE_PUSH") {
-    manualPushSubscribe().then((sub) => sendResponse({ success: true, subscription: sub })).catch((err) => sendResponse({ success: false, error: err.message || err.toString() }));
-    return true;
-  }
   return false;
 });
-function updateBadge() {
-  const text = unreadCount > 0 ? unreadCount > 9 ? "9+" : String(unreadCount) : "";
-  chrome.action.setBadgeText({ text });
-  chrome.action.setBadgeBackgroundColor({ color: "#FF0000" });
-}
 async function tryAutoSign(request, sender) {
   try {
     const local = await chrome.storage.local.get(["gravity_whitelist"]);
@@ -523,7 +465,7 @@ async function tryAutoSign(request, sender) {
     const session = await chrome.storage.session.get(["session_accounts"]);
     if (!session.session_accounts || session.session_accounts.length === 0) return null;
     const url = sender?.tab?.url || sender?.url || "";
-    const detectedChain = detectChainFromUrl(url);
+    const detectedChain = resolveRequestChain(url, request);
     let requestedKeyType = normalizeKeyType(request.params?.[2]);
     if (!requestedKeyType && (request.method === "requestBroadcast" || request.method === "broadcast")) {
       const requestOps = Array.isArray(request.params?.[1]) ? request.params[1] : [];
@@ -642,7 +584,7 @@ async function tryAutoSign(request, sender) {
         "key",
         derivePublicKey(account.chain, keyStr)
       );
-      response = await broadcastOperations(account.chain, keyStr, operations);
+      response = await broadcastOperations(account.chain, keyStr, operations, request.params[3]);
     } else if (isPost) {
       const title = request.params[1];
       const body = request.params[2];
@@ -845,70 +787,3 @@ async function openPrompt(requestId) {
     console.error("Gravity: Failed to open prompt", e);
   }
 }
-const VAPID_PUBLIC_KEY = "BNXKcYc9Skxc1DN5d5LoSrm--iYct9aMr6SzoimkM0ZhKURE3cZp6MCHh03D7DYJ-j07QwZze0-peLPmne_VZcQ";
-function urlBase64ToUint8Array(base64String) {
-  const padding = "=".repeat((4 - base64String.length % 4) % 4);
-  const base64 = (base64String + padding).replace(/\-/g, "+").replace(/_/g, "/");
-  const rawData = atob(base64);
-  const outputArray = new Uint8Array(rawData.length);
-  for (let i = 0; i < rawData.length; ++i) {
-    outputArray[i] = rawData.charCodeAt(i);
-  }
-  return outputArray;
-}
-async function getExistingSubscription() {
-  try {
-    const reg = self.registration;
-    if (!reg?.pushManager) return null;
-    return await reg.pushManager.getSubscription();
-  } catch (e) {
-    console.warn("Gravity: Failed to get subscription", e);
-    return null;
-  }
-}
-async function manualPushSubscribe() {
-  try {
-    const reg = self.registration;
-    if (!reg || !reg.pushManager) {
-      throw new Error("PushManager not available in Service Worker context");
-    }
-    let sub = await reg.pushManager.getSubscription();
-    if (sub) {
-      return sub;
-    }
-    sub = await reg.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
-    });
-    await chrome.storage.local.set({ gravity_push_sub: JSON.stringify(sub) });
-    return sub;
-  } catch (e) {
-    console.error("Gravity: [Background] Push Subscription ERROR:", e.name, e.message);
-    throw e;
-  }
-}
-self.addEventListener("push", (event) => {
-  let data = {};
-  try {
-    data = event.data ? event.data.json() : {};
-  } catch (e) {
-  }
-  unreadCount++;
-  chrome.action.setBadgeText({ text: unreadCount > 9 ? "9+" : String(unreadCount) });
-  chrome.action.setBadgeBackgroundColor({ color: "#FF0000" });
-  const title = data.title || "Gravity Wallet";
-  const options = {
-    body: data.body || "New message received",
-    icon: "icons/48.png"
-  };
-  event.waitUntil(self.registration.showNotification(title, options));
-});
-self.addEventListener("notificationclick", (event) => {
-  event.notification.close();
-  chrome.windows.create({
-    url: "index.html",
-    type: "popup",
-    width: 450,
-    height: 620
-  });
-});

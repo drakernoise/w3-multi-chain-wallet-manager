@@ -50,12 +50,15 @@
             this.send('requestSignBuffer', [username, message, key], callback);
         }
 
-        requestBroadcast(username, operations, key, callback) {
-            this.send('requestBroadcast', [username, operations, key], callback);
+        // `rpc`: optional fifth argument of the Keychain API, the node to send through.
+        requestBroadcast(username, operations, key, callback, rpc) {
+            const params = [username, operations, key];
+            if (typeof rpc === 'string' && rpc) params.push(rpc);
+            this.send('requestBroadcast', params, callback);
         }
 
-        requestSignTx(username, operations, key, callback) {
-            this.send('requestBroadcast', [username, operations, key], callback);
+        requestSignTx(username, operations, key, callback, rpc) {
+            this.requestBroadcast(username, operations, key, callback, rpc);
         }
 
         // Add dummy methods for compatibility if checked

@@ -253,16 +253,24 @@ if (!window._gravityProvider) {
       return this.send("requestVerifyKey", [username, encryptedMessage, key], callback);
     };
     /**
-     * Request transaction broadcast
+     * Request transaction broadcast.
+     *
+     * `rpc` is the optional fifth argument of the Hive/Blurt Keychain API: the
+     * node the dApp wants the transaction sent through. The Blurt wallet uses
+     * it for a witness switch-off, where it has picked a node at the chain
+     * head and a lagging one would land the transaction too late. Dropping it,
+     * as this provider used to, sent it through our own node instead.
      */
-    requestBroadcast = (username, operations, key, callback) => {
-      return this.send("requestBroadcast", [username, operations, key], callback);
+    requestBroadcast = (username, operations, key, callback, rpc) => {
+      const params = [username, operations, key];
+      if (typeof rpc === "string" && rpc) params.push(rpc);
+      return this.send("requestBroadcast", params, callback);
     };
     /**
      * Alias for requestBroadcast
      */
-    requestSignTx = (username, operations, key, callback) => {
-      return this.requestBroadcast(username, operations, key, callback);
+    requestSignTx = (username, operations, key, callback, rpc) => {
+      return this.requestBroadcast(username, operations, key, callback, rpc);
     };
     /**
      * Request signed call (BlurtWallet/Blurt Keychain specific)
