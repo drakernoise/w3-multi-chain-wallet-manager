@@ -16,15 +16,12 @@ export interface SignRequest {
     params: any;
     timestamp: number;
     callbackUrl?: string;
-    preConfirmed?: boolean;
-    rememberDuration?: '1day' | '1week' | '1month';
 }
 
 class MobileProviderService {
     private permissions: Map<string, DAppPermission> = new Map();
     private pendingRequests: Map<string, SignRequest> = new Map();
     private listeners: ((request: SignRequest) => void)[] = [];
-    private bridgeCallbacks: Map<string, (res: any) => void> = new Map();
 
     constructor() {
         this.loadPermissions();
@@ -99,39 +96,6 @@ class MobileProviderService {
         } catch (e) {
             console.error('[MobileProvider] Failed to parse deep link:', e);
         }
-    }
-
-    /**
-     * Handles requests from the In-App Browser bridge
-     */
-    public handleBridgeRequest(data: any, sendResponse: (res: any) => void) {
-        console.log('[MobileProvider] Bridge request received:', JSON.stringify(data));
-        console.log('[GWDBG][mobile-provider:bridge-request]', JSON.stringify({ id: data?.id, method: data?.method, domain: data?.domain, hasParams: !!data?.params }));
-        
-        if (!data.method || !data.id) {
-            console.error('[MobileProvider] Invalid bridge request data');
-            console.error('[GWDBG][mobile-provider:invalid-bridge-request]', JSON.stringify(data));
-            return;
-        }
-
-        const request: SignRequest = {
-            id: data.id,
-            domain: data.domain || 'in-app-browser',
-            operation: data.method,
-            params: data.params,
-            timestamp: Date.now(),
-            preConfirmed: data.preConfirmed,
-            rememberDuration: data?.params?.rememberDuration
-        };
-
-        console.log(`[MobileProvider] Normalized bridge request: ${request.id} (${request.operation})`);
-        console.log('[GWDBG][mobile-provider:normalized-request]', JSON.stringify({ id: request.id, operation: request.operation, domain: request.domain, preConfirmed: request.preConfirmed, rememberDuration: request.rememberDuration || null }));
-        
-        // Store callback for this specific request
-        this.bridgeCallbacks.set(request.id, sendResponse);
-        
-        this.pendingRequests.set(request.id, request);
-        this.notifyListeners(request);
     }
 
     public onSignRequest(callback: (request: SignRequest) => void) {
@@ -209,28 +173,6 @@ class MobileProviderService {
         const request = this.pendingRequests.get(requestId);
         if (!request) return;
 
-        // Check if it's a bridge request
-        const bridgeCallback = this.bridgeCallbacks.get(requestId);
-        if (bridgeCallback) {
-            console.log(`[MobileProvider] Sending APPROVE to bridge: ${requestId}`);
-            console.log('[GWDBG][mobile-provider:approve-bridge-callback]', JSON.stringify({ requestId }));
-            const payload =
-                result && typeof result === 'object'
-                    ? { id: requestId, success: true, ...result }
-                    : { id: requestId, success: true, result: result };
-            console.log('[GWDBG][mobile-provider:approve-payload]', JSON.stringify({
-                requestId,
-                payloadKeys: Object.keys(payload),
-                hasPublicKey: !!payload.publicKey,
-                resultType: typeof payload.result
-            }));
-            bridgeCallback(payload);
-            this.bridgeCallbacks.delete(requestId);
-        }
-
-        // For bridge requests, the callback is handled via bridgeCallback
-        // For standard deep links, we just clear the request. 
-        // We REMOVE window.location.href redirects as they are unsafe in mobile/hybrid context.
         this.pendingRequests.delete(requestId);
     }
 
@@ -240,17 +182,6 @@ class MobileProviderService {
         const request = this.pendingRequests.get(requestId);
         if (!request) return;
 
-        // Check if it's a bridge request
-        const bridgeCallback = this.bridgeCallbacks.get(requestId);
-        if (bridgeCallback) {
-            console.log(`[MobileProvider] Sending REJECT to bridge: ${requestId}`);
-            console.log('[GWDBG][mobile-provider:reject-bridge-callback]', JSON.stringify({ requestId }));
-            bridgeCallback({ id: requestId, success: false, error: 'User rejected' });
-            this.bridgeCallbacks.delete(requestId);
-        }
-
-        // For bridge requests, the callback is handled via bridgeCallback
-        // For standard deep links, we just clear the request.
         this.pendingRequests.delete(requestId);
     }
 

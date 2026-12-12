@@ -30,7 +30,6 @@ import './App.css'
 // Shared Components
 import { WalletView } from '@components/WalletView'
 import { MultiSig } from '@components/MultiSig'
-import { BrowserView } from './components/BrowserView'
 import { TransferModal } from '@components/TransferModal'
 import { ReceiveModal } from '@components/ReceiveModal'
 import { HistoryModal } from '@components/HistoryModal'
@@ -274,7 +273,7 @@ function MobileContent() {
   const [needsSave, setNeedsSave] = useState(false)
 
   // Navigation & View State
-  const [currentView, setCurrentView] = useState<'wallets' | 'multisig' | 'bridge' | 'settings' | 'explorer'>('wallets')
+  const [currentView, setCurrentView] = useState<'wallets' | 'multisig' | 'bridge' | 'settings'>('wallets')
   const [activeChain, setActiveChain] = useState<Chain>(Chain.BLURT)
 
   // Bridge State
@@ -540,10 +539,7 @@ function MobileContent() {
         resolvedAccount: cachedAccount ? { name: cachedAccount.name, chain: cachedAccount.chain } : null
       }))
       
-      if (req.preConfirmed && cachedAccount && !preferredAccountConflicts) {
-        console.log('[Mobile] Auto-approving pre-confirmed request for:', cachedAccount.name);
-        handleMobileApprove(req.id, req.rememberDuration, cachedAccount);
-      } else if (mobileProvider.hasPermission(req.domain, req.operation) && cachedAccount && !preferredAccountConflicts) {
+      if (mobileProvider.hasPermission(req.domain, req.operation) && cachedAccount && !preferredAccountConflicts) {
         console.log('[GWDBG][mobile:permission-auto-approve]', JSON.stringify({
           requestId: req.id,
           domain: req.domain,
@@ -1198,27 +1194,25 @@ function MobileContent() {
   }
 
   return (
-    <div className={`flex flex-col h-screen w-screen text-white relative overflow-hidden transition-colors ${currentView === 'explorer' ? 'mobile-browser-host p-0' : 'bg-dark-900 p-6'}`}>
+    <div className="flex flex-col h-screen w-screen text-white relative overflow-hidden transition-colors bg-dark-900 p-6">
       {/* Header */}
-      {currentView !== 'explorer' && (
-        <header className="flex justify-between items-center mb-4 shrink-0 transition-opacity">
-          <div>
-            <h1 className="text-2xl font-black tracking-tighter">GRAVITY</h1>
-            <div className="flex items-center gap-1.5 mt-1">
-              {currentView === 'bridge' && (
-                <>
-                  <div className={`w-1.5 h-1.5 rounded-full ${bridgeStatus === 'connected' ? 'bg-green-500' : 'bg-red-500'}`}></div>
-                  <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">{bridgeStatus}</span>
-                </>
-              )}
-              {/* Nav Labels removed from Header for cleaner look as they are in nav bar now */}
-            </div>
+      <header className="flex justify-between items-center mb-4 shrink-0 transition-opacity">
+        <div>
+          <h1 className="text-2xl font-black tracking-tighter">GRAVITY</h1>
+          <div className="flex items-center gap-1.5 mt-1">
+            {currentView === 'bridge' && (
+              <>
+                <div className={`w-1.5 h-1.5 rounded-full ${bridgeStatus === 'connected' ? 'bg-green-500' : 'bg-red-500'}`}></div>
+                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">{bridgeStatus}</span>
+              </>
+            )}
+            {/* Nav Labels removed from Header for cleaner look as they are in nav bar now */}
           </div>
-          <div className="w-10 h-10 rounded-2xl bg-dark-800 border border-dark-700 flex items-center justify-center font-bold text-purple-400">
-            {walletState.accounts[0]?.name?.substring(0, 1).toUpperCase() || 'G'}
-          </div>
-        </header>
-      )}
+        </div>
+        <div className="w-10 h-10 rounded-2xl bg-dark-800 border border-dark-700 flex items-center justify-center font-bold text-purple-400">
+          {walletState.accounts[0]?.name?.substring(0, 1).toUpperCase() || 'G'}
+        </div>
+      </header>
 
       {/* Main Content Area */}
       <main className="flex-1 flex flex-col min-h-0 overflow-y-auto relative no-scrollbar">
@@ -1333,15 +1327,6 @@ function MobileContent() {
           </div>
         )}
 
-        {/* EXPLORER VIEW */}
-        {currentView === 'explorer' && (
-          <div className="h-full w-full">
-            <BrowserView
-              accounts={walletState.accounts}
-              onClose={() => setCurrentView('wallets')}
-            />
-          </div>
-        )}
         {/* SETTINGS VIEW */}
         {currentView === 'settings' && (
           <div className="h-full w-full p-4 overflow-y-auto">
@@ -1358,8 +1343,7 @@ function MobileContent() {
       </main>
 
       {/* Navigation Bar */}
-      {currentView !== 'explorer' && (
-        <nav className="shrink-0 grid grid-cols-6 gap-2 border-t border-dark-800 pt-6 mt-4">
+      <nav className="shrink-0 grid grid-cols-4 gap-2 border-t border-dark-800 pt-6 mt-4">
         <button
           onClick={() => setCurrentView('wallets')}
           className={`flex flex-col items-center gap-1.5 transition-all outline-none bg-transparent border-none p-0 ${currentView === 'wallets' ? 'text-purple-400 opacity-100' : 'opacity-30'}`}
@@ -1387,14 +1371,6 @@ function MobileContent() {
           <span className={`text-[8px] font-black uppercase tracking-widest ${currentView === 'bridge' ? 'border-b border-purple-400' : ''}`}>Bridge</span>
         </button>
 
-        <button
-          onClick={() => setCurrentView('explorer')}
-          className="flex flex-col items-center gap-1.5 transition-all outline-none bg-transparent border-none p-0 opacity-30"
-          style={{ backgroundColor: 'transparent' }}
-        >
-          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" /></svg>
-          <span className="text-[8px] font-black uppercase tracking-widest">Explorer</span>
-        </button>
 
         <button
           onClick={() => setCurrentView('settings')}
@@ -1404,8 +1380,7 @@ function MobileContent() {
           <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
           <span className={`text-[8px] font-black uppercase tracking-widest ${currentView === 'settings' ? 'border-b border-purple-400' : ''}`}>Settings</span>
         </button>
-        </nav>
-      )}
+      </nav>
 
       {/* MODALS */}
 

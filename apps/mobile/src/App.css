@@ -44,13 +44,3 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
-
-.mobile-browser-host {
-  background: #f8f9fa;
-}
-
-@media (prefers-color-scheme: dark) {
-  .mobile-browser-host {
-    background: #202124;
-  }
-}
