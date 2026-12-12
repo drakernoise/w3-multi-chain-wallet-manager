@@ -22,7 +22,6 @@ import { clearLegacyChatData } from '@services/legacyChatCleanup'
 import { storageService } from '@services/storageService'
 import { mobileProvider, SignRequest as MobileSignRequest } from './services/mobileProvider'
 import { SignRequestModal } from './components/SignRequestModal'
-import { PermissionsManager } from './components/PermissionsManager'
 import { scanGravityQrCode } from './services/gravityQrScanner'
 import 'gravity-shared/styles/global.css'
 import './App.css'
@@ -294,7 +293,6 @@ function MobileContent() {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3500);
   }
-  const [showPermissions, setShowPermissions] = useState(false)
 
   const [activeModal, setActiveModal] = useState<'transfer' | 'receive' | 'history' | 'import' | 'manage' | null>(null)
   const [selectedAccount, setSelectedAccount] = useState<Account | null>(null)
@@ -507,50 +505,18 @@ function MobileContent() {
 
     mobileProvider.onSignRequest((req) => {
       console.log('[Mobile] Sign request received:', req)
-      const permission = mobileProvider.getPermission(req.domain)
+      // A link cannot prove which site sent it, so every request is shown to the user.
       const requestedAccountNames = collectPossibleAccountNames(req.params)
-      const explicitRequestedAccount = requestedAccountNames[0] || null
-      const preferredAccountName = explicitRequestedAccount || permission?.defaultAccount
-      const preferredAccountChain = explicitRequestedAccount
-        ? detectChainFromRequest(req.params, req.domain) || undefined
-        : permission?.defaultAccountChain
-      const cachedAccount = resolveAccountForRequest(
+      const requestedAccountName = requestedAccountNames[0] || undefined
+      const suggestedAccount = resolveAccountForRequest(
         accountsRef.current,
         req.params,
         req.domain,
-        preferredAccountName,
-        preferredAccountChain
+        requestedAccountName,
+        requestedAccountName ? detectChainFromRequest(req.params, req.domain) || undefined : undefined
       )
-      const preferredAccountConflicts =
-        !!(
-          permission?.defaultAccount &&
-          explicitRequestedAccount &&
-          permission.defaultAccount.toLowerCase() !== explicitRequestedAccount.toLowerCase() &&
-          (!cachedAccount || cachedAccount.name.toLowerCase() !== explicitRequestedAccount.toLowerCase())
-        )
-
-      console.log('[GWDBG][mobile:auto-account]', JSON.stringify({
-        requestId: req.id,
-        domain: req.domain,
-        domainChain: detectChainFromRequest(req.params, req.domain),
-        requestedAccountNames,
-        preferredAccountName: preferredAccountName || null,
-        preferredAccountConflicts,
-        resolvedAccount: cachedAccount ? { name: cachedAccount.name, chain: cachedAccount.chain } : null
-      }))
-      
-      if (mobileProvider.hasPermission(req.domain, req.operation) && cachedAccount && !preferredAccountConflicts) {
-        console.log('[GWDBG][mobile:permission-auto-approve]', JSON.stringify({
-          requestId: req.id,
-          domain: req.domain,
-          operation: req.operation,
-          account: cachedAccount.name
-        }))
-        handleMobileApprove(req.id, undefined, cachedAccount);
-      } else {
-        setModalSuggestedAccount(cachedAccount || null)
-        setMobileSignRequest(req);
-      }
+      setModalSuggestedAccount(suggestedAccount || null)
+      setMobileSignRequest(req)
     })
 
     // 2. Load Persisted State
@@ -729,17 +695,13 @@ function MobileContent() {
   }
 
   // --- Mobile Provider Handlers ---
-  const handleMobileApprove = async (requestId: string, duration?: '1day' | '1week' | '1month', autoAccount?: Account) => {
-    const request = autoAccount ? mobileProvider.getPendingRequest(requestId) : mobileSignRequest;
+  const handleMobileApprove = async (requestId: string, chosenAccount?: Account) => {
+    const request = mobileProvider.getPendingRequest(requestId) || mobileSignRequest;
     if (!request) return
-
-    if (duration) {
-      await mobileProvider.grantPermission(request.domain, ['*'], duration, autoAccount?.name, autoAccount?.chain)
-    }
 
     try {
       let result;
-      console.log('[Mobile] Approving request:', requestId, 'Op:', request.operation, 'Auto:', !!autoAccount);
+      console.log('[Mobile] Approving request:', requestId, 'Op:', request.operation);
 
       // --- 1. Robust Parameter Parsing ---
       let opData = { ...request.params };
@@ -752,7 +714,7 @@ function MobileContent() {
       }
 
       // --- 2. Robust Account Selection ---
-      let account: Account | null | undefined = autoAccount;
+      let account: Account | null | undefined = chosenAccount;
       if (!account) {
         account = resolveAccountForRequest(walletState.accounts, opData, request.domain);
       }
@@ -770,7 +732,7 @@ function MobileContent() {
         console.error('[GWDBG][mobile:account-missing]', JSON.stringify({ requestId, operation: request.operation, params: opData }));
         showToast("Error: No account found. Please import your keys.");
         mobileProvider.rejectRequest(requestId);
-        if (!autoAccount) setMobileSignRequest(null);
+        setMobileSignRequest(null);
         return;
       }
 
@@ -1393,15 +1355,6 @@ function MobileContent() {
           suggestedChain={detectChainFromRequest(mobileSignRequest.params, mobileSignRequest.domain)}
           onApprove={handleMobileApprove}
           onReject={handleMobileReject}
-        />
-      )}
-
-      {/* 2. DApp Permissions Manager */}
-      {showPermissions && (
-        <PermissionsManager
-          permissions={mobileProvider.getPermissions()}
-          onRevoke={(domain) => mobileProvider.revokePermission(domain)}
-          onClose={() => setShowPermissions(false)}
         />
       )}
 

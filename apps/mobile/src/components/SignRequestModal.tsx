@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { SignRequest } from '../services/mobileProvider';
 import { useTranslation } from 'gravity-shared/contexts/LanguageContext';
 import { Account, Chain } from '@types';
@@ -8,14 +8,12 @@ interface SignRequestModalProps {
     accounts: Account[];
     suggestedAccount: Account | null;
     suggestedChain: Chain | null;
-    onApprove: (requestId: string, rememberDuration?: '1day' | '1week' | '1month', selectedAccount?: Account) => void;
+    onApprove: (requestId: string, selectedAccount?: Account) => void;
     onReject: (requestId: string) => void;
 }
 
 export const SignRequestModal: React.FC<SignRequestModalProps> = ({ request, accounts, suggestedAccount, suggestedChain, onApprove, onReject }) => {
     const { t } = useTranslation();
-    const [rememberPermission, setRememberPermission] = useState(false);
-    const [duration, setDuration] = useState<'1day' | '1week' | '1month'>('1day');
     const getDomainDisplay = () => {
         try {
             return new URL(request.domain).hostname;
@@ -71,7 +69,10 @@ export const SignRequestModal: React.FC<SignRequestModalProps> = ({ request, acc
                         </div>
                         <div>
                             <h2 className="text-xl font-bold text-white">{t('mobile.sign_request') || 'Sign Request'}</h2>
-                            <p className="text-sm text-slate-400">{getDomainDisplay()}</p>
+                            {/* The site name comes from the link itself and cannot be verified. */}
+                            <p className="text-sm text-slate-400">
+                                {t('mobile.claimed_origin', { domain: getDomainDisplay() })}
+                            </p>
                         </div>
                     </div>
                 </div>
@@ -114,48 +115,6 @@ export const SignRequestModal: React.FC<SignRequestModalProps> = ({ request, acc
                         </div>
                     </div>
 
-                    {/* Remember Permission */}
-                    <div className="bg-blue-900/10 border border-blue-500/30 rounded-lg p-4">
-                        <label className="flex items-start gap-3 cursor-pointer">
-                            <input
-                                type="checkbox"
-                                checked={rememberPermission}
-                                onChange={(e) => setRememberPermission(e.target.checked)}
-                                className="mt-1 w-4 h-4 rounded border-blue-500 text-blue-600 focus:ring-blue-500"
-                            />
-                            <div className="flex-1">
-                                <div className="text-sm font-medium text-white mb-1">
-                                    {t('mobile.remember_permission') || 'Remember this permission'}
-                                </div>
-                                <div className="text-xs text-slate-400">
-                                    {t('mobile.remember_permission_desc') || 'Auto-approve future requests from this site'}
-                                </div>
-                            </div>
-                        </label>
-
-                        {rememberPermission && (
-                            <div className="mt-3 pt-3 border-t border-blue-500/20">
-                                <div className="text-xs text-slate-400 mb-2">{t('mobile.duration') || 'Duration'}</div>
-                                <div className="grid grid-cols-3 gap-2">
-                                    {(['1day', '1week', '1month'] as const).map((d) => (
-                                        <button
-                                            key={d}
-                                            onClick={() => setDuration(d)}
-                                            className={`py-2 px-3 rounded-lg text-xs font-medium transition-colors ${duration === d
-                                                    ? 'bg-blue-600 text-white'
-                                                    : 'bg-dark-700 text-slate-400 hover:bg-dark-600'
-                                                }`}
-                                        >
-                                            {d === '1day' && (t('mobile.1day') || '1 Day')}
-                                            {d === '1week' && (t('mobile.1week') || '1 Week')}
-                                            {d === '1month' && (t('mobile.1month') || '1 Month')}
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
-                        )}
-                    </div>
-
                     {/* Warning */}
                     <div className="bg-yellow-900/20 border border-yellow-500/30 rounded-lg p-3">
                         <div className="flex gap-2">
@@ -163,7 +122,7 @@ export const SignRequestModal: React.FC<SignRequestModalProps> = ({ request, acc
                                 <path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
                             </svg>
                             <p className="text-xs text-yellow-300">
-                                {t('mobile.sign_warning') || 'Only approve if you trust this site. This action cannot be undone.'}
+                                {t('mobile.sign_warning')}
                             </p>
                         </div>
                     </div>
@@ -178,7 +137,7 @@ export const SignRequestModal: React.FC<SignRequestModalProps> = ({ request, acc
                         {t('common.reject') || 'Reject'}
                     </button>
                     <button
-                        onClick={() => onApprove(request.id, rememberPermission ? duration : undefined, selectedAccount || undefined)}
+                        onClick={() => onApprove(request.id, selectedAccount || undefined)}
                         className="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-bold py-4 rounded-xl transition-colors"
                     >
                         {t('common.approve') || 'Approve'}

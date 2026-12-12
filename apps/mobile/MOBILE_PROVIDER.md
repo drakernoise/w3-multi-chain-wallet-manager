@@ -16,9 +16,9 @@ gravitywallet://sign?domain=yourdapp.com&operation=transfer&amount=10&to=recipie
 
 ### URL Parameters
 
-- `domain` (required): Your dApp's domain
+- `domain` (required): Your dApp's domain. It is shown to the user as a claim, because a link cannot prove which site opened it.
 - `operation` (required): Operation type (`transfer`, `vote`, `post`, `comment`, `delegate`, `powerup`, `powerdown`)
-- `callback` (optional): URL to redirect back to after signing
+- `callback` (optional): currently ignored. The app does not redirect back after signing.
 - Additional parameters specific to the operation
 
 ### Example Integration
@@ -39,28 +39,11 @@ function requestSignature() {
 }
 ```
 
-### Callback Response
+### Result
 
-After the user approves or rejects, Gravity Wallet will redirect to your callback URL with:
+When the user approves, the app signs the operation and broadcasts it to the chain. It does not redirect back to the dApp, so the dApp should watch the chain for the transaction.
 
-**Success:**
-```
-https://yourdapp.com/callback?success=true&signature=ABC123...
-```
-
-**Rejection:**
-```
-https://yourdapp.com/callback?success=false&error=User%20rejected
-```
-
-## Permission System
-
-Users can grant your dApp permission to auto-approve operations for:
-- **1 Day**: Quick testing and temporary access
-- **1 Week**: Regular use
-- **1 Month**: Trusted long-term dApps
-
-### Supported Operations
+## Operations
 
 - `transfer`: Send tokens
 - `vote`: Vote on content
@@ -72,10 +55,9 @@ Users can grant your dApp permission to auto-approve operations for:
 
 ## Security
 
-- All operations require user approval (unless permission granted)
-- Permissions expire automatically
-- Users can revoke permissions at any time
-- Deep links are validated and sanitized
+- Every request asks the user. There is no option to approve a site automatically, because any web page or message can open a link that names any domain.
+- The approval screen shows the domain as a claim, not as a verified origin.
+- Versions before 1.2.2 could remember a site; those stored grants are deleted when the app starts.
 
 ## Building the Mobile App
 
@@ -157,12 +139,6 @@ npm run cap:open:android
 1. Ensure the app is installed
 2. Check URL scheme is correct (`gravitywallet://`)
 3. Verify all required parameters are present
-
-### Permissions not persisting
-
-1. Check localStorage is enabled
-2. Verify permissions haven't expired
-3. Check for app updates
 
 ## Support
 
