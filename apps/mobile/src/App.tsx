@@ -1,10 +1,9 @@
 import './polyfills/chrome'
 import { useState, useEffect, useRef } from 'react'
-import { Chain, WalletState, Account, Vault, SyncPayload } from '@types'
+import { Chain, WalletState, Account, Vault } from '@types'
 import { LanguageProvider } from '@contexts/LanguageContext'
 import { NotificationProvider } from '@contexts/NotificationContext'
 import { LockScreen } from '@components/LockScreen'
-import { bridgeService, SignRequest, SignResponse } from '@services/bridgeService'
 import { requiresActiveAuthority, selectBroadcastKey } from 'gravity-shared/utils/authority'
 import {
   broadcastTransfer,
@@ -19,7 +18,7 @@ import {
 } from '@services/chainService'
 import { ensureMobileInternalKey, getVault, saveVault, tryRestoreSession, unlockVaultWithCachedSession } from '@services/cryptoService'
 import { storageService } from '@services/storageService'
-import { scanGravityQrCode } from './services/gravityQrScanner'
+import { PairWithComputerModal } from './components/PairWithComputerModal'
 import 'gravity-shared/styles/global.css'
 import './App.css'
 
@@ -67,12 +66,10 @@ function MobileContent() {
   const [needsSave, setNeedsSave] = useState(false)
 
   // Navigation & View State
-  const [currentView, setCurrentView] = useState<'wallets' | 'multisig' | 'bridge' | 'settings'>('wallets')
+  const [currentView, setCurrentView] = useState<'wallets' | 'multisig' | 'settings'>('wallets')
   const [activeChain, setActiveChain] = useState<Chain>(Chain.BLURT)
 
   // Bridge State
-  const [activeRequest, setActiveRequest] = useState<SignRequest | null>(null)
-  const [bridgeStatus, setBridgeStatus] = useState('disconnected')
 
   // Mobile Provider State
   const [toastMessage, setToastMessage] = useState<string | null>(null)
@@ -95,9 +92,7 @@ function MobileContent() {
   const [walletChainRestored, setWalletChainRestored] = useState(false)
 
   // QR & PIN Pairing State
-  const [showPinPrompt, setShowPinPrompt] = useState(false)
-  const [isVerifying, setIsVerifying] = useState(false)
-  const [pinValue, setPinValue] = useState('')
+  const [showPairing, setShowPairing] = useState(false)
   const [isRefreshingWallets, setIsRefreshingWallets] = useState(false)
   const historyCacheRef = useRef<HistoryCache>({})
   const historySyncInFlightRef = useRef<Set<string>>(new Set())
@@ -260,33 +255,6 @@ function MobileContent() {
 
   useEffect(() => {
     // 1. Initialize Services
-    bridgeService.onStatusChange = (status) => setBridgeStatus(status)
-    bridgeService.onSignRequest = (req) => {
-      setActiveRequest(req)
-      setCurrentView('bridge')
-    }
-    bridgeService.onSyncAccounts = (payload) => {
-      console.log('[Mobile] Sync payload received:', payload)
-      const accounts = payload.accounts || []
-      setWalletState(prev => ({
-        ...prev,
-        accounts,
-        encryptedMaster: true,
-        useGoogleAuth: payload.settings?.useGoogleAuth ?? prev.useGoogleAuth,
-        useBiometrics: payload.settings?.useBiometrics ?? prev.useBiometrics,
-        useDeviceAuth: payload.settings?.useDeviceAuth ?? prev.useDeviceAuth,
-        useTOTP: payload.settings?.useTOTP ?? prev.useTOTP
-      }))
-      persistAccountsVault(accounts).catch(err =>
-        console.error('[Mobile] Immediate vault save after sync failed', err)
-      )
-      setNeedsSave(true)
-      setIsVerifying(false)
-      setShowPinPrompt(false)
-      showToast("Accounts imported from extension successfully!")
-    }
-    bridgeService.init()
-
     // 2. Load Persisted State
     const loadState = async () => {
       try {
@@ -304,7 +272,7 @@ function MobileContent() {
                 encryptedMaster: true,
               }));
               setIsLocked(false);
-              setCurrentView(restoredVault.accounts.length > 0 ? 'wallets' : 'bridge');
+              setCurrentView(restoredVault.accounts.length > 0 ? 'wallets' : 'settings');
               return;
             }
           }
@@ -318,12 +286,12 @@ function MobileContent() {
         } else {
           console.log('[Mobile] No vault found, showing onboarding');
           setIsLocked(false);
-          setCurrentView('bridge');
+          setCurrentView('settings');
         }
       } catch (e) {
         console.error("Failed to load state", e);
         setIsLocked(false);
-        setCurrentView('bridge');
+        setCurrentView('settings');
       }
     };
     loadState();
@@ -347,7 +315,7 @@ function MobileContent() {
     if (accounts.length > 0) {
       setCurrentView('wallets');
     } else {
-      setCurrentView('bridge');
+      setCurrentView('settings');
     }
   }
 
@@ -416,120 +384,10 @@ function MobileContent() {
   }, [currentView, walletState.accounts.length, isLocked])
 
   // --- Bridge Handlers ---
-  const handleApprove = async () => {
-    if (!activeRequest) return
-    const account = walletState.accounts.find(a => a.chain === activeRequest.chain && a.name === activeRequest.payload.username)
-
-    if (!account || !account.activeKey) {
-      showToast("Account not found or missing active key")
-      return
-    }
-
-    try {
-      const result = await broadcastTransfer(
-        activeRequest.chain as Chain,
-        account.name,
-        account.activeKey,
-        activeRequest.payload.to,
-        activeRequest.payload.amount,
-        activeRequest.payload.memo,
-        activeRequest.payload.symbol
-      )
-
-      const response: SignResponse = {
-        id: activeRequest.id,
-        success: result.success,
-        result: result.success ? { txId: result.txId } : undefined,
-        error: result.success ? undefined : result.error
-      }
-
-      await bridgeService.sendResponse(response)
-      setActiveRequest(null)
-    } catch (e) {
-      console.error("Signing failed", e)
-      showToast("Signing failed: " + e)
-    }
-  }
-
-  const handleReject = async () => {
-    if (!activeRequest) return
-    const response: SignResponse = {
-      id: activeRequest.id,
-      success: false,
-      error: "User rejected request"
-    }
-    await bridgeService.sendResponse(response)
-    setActiveRequest(null)
-  }
-
-  // --- Mobile Provider Handlers ---
-  const handleDeviceSyncImport = async (payload: SyncPayload) => {
-    const mergedAccounts = [...walletState.accounts]
-    payload.accounts.forEach((account) => {
-      if (!mergedAccounts.find((candidate) => candidate.name === account.name && candidate.chain === account.chain)) {
-        mergedAccounts.push(account)
-      }
-    })
-
-    setWalletState(prev => ({
-      ...prev,
-      accounts: mergedAccounts,
-      useGoogleAuth: payload.settings?.useGoogleAuth ?? prev.useGoogleAuth,
-      useBiometrics: payload.settings?.useBiometrics ?? prev.useBiometrics,
-      useDeviceAuth: payload.settings?.useDeviceAuth ?? prev.useDeviceAuth,
-      useTOTP: payload.settings?.useTOTP ?? prev.useTOTP
-    }))
-    await persistAccountsVault(mergedAccounts)
-    showToast('Wallet imported from another device')
-  }
-
-  const startScan = async () => {
-    try {
-      console.log('[Scanner] Opening Gravity QR scanner...');
-      const qrData = await scanGravityQrCode();
-      if (!qrData.startsWith('gravity:bridge:')) {
-        showToast("Invalid QR Code: Not a Gravity Bridge session");
-        return;
-      }
-
-      console.log('[Scanner] Valid Gravity Bridge QR found');
-      try {
-        await bridgeService.connectToExtension(qrData);
-        setShowPinPrompt(true);
-      } catch (err) {
-        console.error('[Scanner] Bridge connection failed', err);
-        showToast("Connection failed: " + err);
-      }
-    } catch (e: any) {
-      const message = String(e?.message || e || '');
-      if (message.toLowerCase().includes('scan canceled')) {
-        console.log('[Scanner] Scan cancelled by user');
-        return;
-      }
-      console.error("[Scanner] Native scan failed", e);
-      showToast("Error opening scanner: " + message);
-    }
-  }
-
-  const handleValidatePin = async () => {
-    if (!pinValue) return;
-    setIsVerifying(true);
-    try {
-      await bridgeService.validatePairing(pinValue.trim());
-      // We don't close showPinPrompt here, we wait for onSyncAccounts or an error timeout
-      setTimeout(() => {
-        setIsVerifying((prev) => {
-          if (prev) {
-            showToast("Pairing timeout: Please check if the extension is open and the PIN is correct.");
-            return false;
-          }
-          return prev;
-        });
-      }, 10000);
-    } catch (e) {
-      setIsVerifying(false);
-      showToast("Error sending validation: " + e);
-    }
+  // Saves the phone's accounts after pairing; the extension has already saved its part.
+  const handlePairingSaved = async (accounts: Account[]) => {
+    setWalletState(prev => ({ ...prev, accounts, encryptedMaster: true }))
+    await persistAccountsVault(accounts)
   }
 
   if (isLocked) {
@@ -551,12 +409,6 @@ function MobileContent() {
         <div>
           <h1 className="text-2xl font-black tracking-tighter">GRAVITY</h1>
           <div className="flex items-center gap-1.5 mt-1">
-            {currentView === 'bridge' && (
-              <>
-                <div className={`w-1.5 h-1.5 rounded-full ${bridgeStatus === 'connected' ? 'bg-green-500' : 'bg-red-500'}`}></div>
-                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">{bridgeStatus}</span>
-              </>
-            )}
             {/* Nav Labels removed from Header for cleaner look as they are in nav bar now */}
           </div>
         </div>
@@ -567,67 +419,6 @@ function MobileContent() {
 
       {/* Main Content Area */}
       <main className="flex-1 flex flex-col min-h-0 overflow-y-auto relative no-scrollbar">
-
-        {/* BRIDGE VIEW */}
-        {currentView === 'bridge' && (
-          !activeRequest ? (
-            <div className="flex flex-col items-center space-y-8 animate-fadeIn mt-10">
-              <div className="w-64 h-64 bg-dark-800/50 border-2 border-dashed border-purple-500/20 rounded-[40px] flex flex-col items-center justify-center p-8 text-center">
-                <div className="w-20 h-20 bg-purple-600/10 rounded-full flex items-center justify-center mb-6 text-purple-400">
-                  <svg className="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 4v1m-3 3l3 3m6-3l3 3M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
-                </div>
-                <p className="text-lg font-bold text-white mb-2">Remote Signer</p>
-                <p className="text-xs text-slate-500 leading-relaxed">Connect to your browser extension to sign transactions from your phone.</p>
-              </div>
-
-              <button
-                onClick={startScan}
-                className="w-full max-w-[280px] bg-white text-black py-4 rounded-2xl font-black text-sm uppercase tracking-widest shadow-xl active:scale-95 transition-all"
-              >
-                Pair Device
-              </button>
-            </div>
-          ) : (
-            <div className="w-full bg-dark-800 border border-dark-700 rounded-3xl p-6 shadow-2xl animate-slideUp">
-              {/* Sign Request UI */}
-              <div className="flex items-center gap-3 mb-6">
-                <div className="w-12 h-12 bg-purple-600 rounded-2xl flex items-center justify-center text-white">
-                  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
-                </div>
-                <div>
-                  <h2 className="font-black text-lg">Sign Request</h2>
-                  <p className="text-[10px] text-slate-500 uppercase font-bold tracking-widest">{activeRequest.origin}</p>
-                </div>
-              </div>
-
-              <div className="space-y-4 mb-8">
-                <div className="bg-dark-900/50 rounded-2xl p-4 border border-dark-700">
-                  <span className="text-[10px] text-slate-500 uppercase font-black block mb-1">{(activeRequest as any).operation || 'Transfer'}</span>
-                  <div className="flex justify-between items-end">
-                    <span className="text-2xl font-black text-white">{activeRequest.payload.amount}</span>
-                    <span className="text-sm font-bold text-purple-400 mb-1">{activeRequest.payload.symbol || activeRequest.chain}</span>
-                  </div>
-                </div>
-
-                <div className="flex flex-col gap-1 px-1">
-                  <div className="flex justify-between text-xs">
-                    <span className="text-slate-500">To:</span>
-                    <span className="font-bold">@{activeRequest.payload.to}</span>
-                  </div>
-                  <div className="flex justify-between text-xs">
-                    <span className="text-slate-500">From:</span>
-                    <span className="font-bold">@{activeRequest.payload.username}</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <button onClick={handleReject} className="py-4 rounded-2xl bg-dark-700 text-slate-300 font-bold text-sm">Reject</button>
-                <button onClick={handleApprove} className="py-4 rounded-2xl bg-purple-600 text-white font-black text-sm">Approve</button>
-              </div>
-            </div>
-          )
-        )}
 
         {/* WALLETS VIEW */}
         {currentView === 'wallets' && (
@@ -687,14 +478,15 @@ function MobileContent() {
               setWalletState={setWalletState}
               onEdit={(acc) => { setSelectedAccount(acc); setActiveModal('manage'); }}
               onImport={() => setActiveModal('import')}
-              onSyncImport={handleDeviceSyncImport}
+              onPair={() => setShowPairing(true)}
+              pairTarget="computer"
             />
           </div>
         )}
       </main>
 
       {/* Navigation Bar */}
-      <nav className="shrink-0 grid grid-cols-4 gap-2 border-t border-dark-800 pt-6 mt-4">
+      <nav className="shrink-0 grid grid-cols-3 gap-2 border-t border-dark-800 pt-6 mt-4">
         <button
           onClick={() => setCurrentView('wallets')}
           className={`flex flex-col items-center gap-1.5 transition-all outline-none bg-transparent border-none p-0 ${currentView === 'wallets' ? 'text-purple-400 opacity-100' : 'opacity-30'}`}
@@ -713,14 +505,6 @@ function MobileContent() {
           <span className={`text-[8px] font-black uppercase tracking-widest ${currentView === 'multisig' ? 'border-b border-purple-400' : ''}`}>MultiSig</span>
         </button>
 
-        <button
-          onClick={() => setCurrentView('bridge')}
-          className={`flex flex-col items-center gap-1.5 transition-all outline-none bg-transparent border-none p-0 ${currentView === 'bridge' ? 'text-purple-400 opacity-100' : 'opacity-30'}`}
-          style={{ backgroundColor: 'transparent' }}
-        >
-          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
-          <span className={`text-[8px] font-black uppercase tracking-widest ${currentView === 'bridge' ? 'border-b border-purple-400' : ''}`}>Bridge</span>
-        </button>
 
 
         <button
@@ -819,53 +603,12 @@ function MobileContent() {
         />
       )}
 
-      {/* 4. Pairing PIN Prompt */}
-      {showPinPrompt && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-dark-900/95 backdrop-blur-md animate-fadeIn">
-          <div className="bg-dark-800 border border-dark-600 rounded-[32px] p-8 max-w-sm w-full shadow-2xl">
-            <div className="text-center mb-6">
-              <div className="w-16 h-16 bg-purple-600/20 rounded-full flex items-center justify-center text-purple-400 mx-auto mb-4">
-                <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
-              </div>
-              <h2 className="text-xl font-black text-white mb-2">Authorize Sync</h2>
-              <p className="text-xs text-slate-500 font-medium">Enter your extension PIN to import accounts.</p>
-            </div>
-
-            <div className="space-y-6">
-              <input
-                type="password"
-                value={pinValue}
-                onChange={(e) => setPinValue(e.target.value)}
-                placeholder="Enter PIN"
-                className="w-full bg-dark-900 border border-dark-600 rounded-2xl py-4 px-4 text-center text-xl font-bold tracking-[0.5em] focus:outline-none focus:border-purple-500 transition-colors"
-                autoFocus
-              />
-              <div className="flex gap-3">
-                <button
-                  onClick={() => { setShowPinPrompt(false); setPinValue(''); setIsVerifying(false); }}
-                  disabled={isVerifying}
-                  className="flex-1 py-4 bg-dark-700 hover:bg-dark-600 disabled:opacity-30 rounded-2xl text-xs font-bold transition-all"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleValidatePin}
-                  disabled={!pinValue || isVerifying}
-                  className="flex-1 py-4 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 disabled:cursor-not-allowed rounded-2xl text-xs font-black uppercase tracking-widest transition-all shadow-lg active:scale-95 flex items-center justify-center gap-2"
-                >
-                  {isVerifying ? (
-                    <>
-                      <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
-                      <span>Verifying</span>
-                    </>
-                  ) : (
-                    "Verify"
-                  )}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+      {showPairing && (
+        <PairWithComputerModal
+          accounts={walletState.accounts}
+          onSaved={handlePairingSaved}
+          onClose={() => setShowPairing(false)}
+        />
       )}
 
       {/* 6. In-App Toast Notification */}

@@ -475,23 +475,20 @@ export async function encryptMessage(text: string, sharedKey: CryptoKey): Promis
   return btoa(String.fromCharCode(...bundle));
 }
 
+// decryptMessage throws when the key is wrong or the message was altered (AES-GCM
+// authenticates the ciphertext), so callers can tell a failure from a message.
 export async function decryptMessage(base64Bundle: string, sharedKey: CryptoKey): Promise<string> {
-  try {
-    const binary = atob(base64Bundle);
-    const bundle = Uint8Array.from(binary, c => c.charCodeAt(0));
+  const binary = atob(base64Bundle);
+  const bundle = Uint8Array.from(binary, c => c.charCodeAt(0));
 
-    const iv = bundle.slice(0, 12);
-    const ciphertext = bundle.slice(12);
+  const iv = bundle.slice(0, 12);
+  const ciphertext = bundle.slice(12);
 
-    const decrypted = await window.crypto.subtle.decrypt(
-      { name: 'AES-GCM', iv: iv },
-      sharedKey,
-      ciphertext
-    );
+  const decrypted = await window.crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv: iv },
+    sharedKey,
+    ciphertext
+  );
 
-    return dec.decode(decrypted);
-  } catch (e) {
-    console.error('[cryptoService] Decryption failed:', e);
-    return "[Encrypted Message - Cannot Decrypt]";
-  }
+  return dec.decode(decrypted);
 }

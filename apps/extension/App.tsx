@@ -14,8 +14,8 @@ import { ReceiveModal } from '@components/ReceiveModal';
 import { HistoryModal } from '@components/HistoryModal';
 import { SignRequest } from '@components/SignRequest';
 import { HelpView } from '@components/HelpView';
-import { BridgeModal } from '@components/BridgeModal';
-import { SyncPayload } from '@types';
+import { PairPhoneModal } from '@components/PairPhoneModal';
+import { applyRemoteChanges, AccountRef } from 'gravity-shared/utils/accountSync';
 // NotificationToast is now handled by NotificationProvider
 
 
@@ -37,7 +37,6 @@ import {
   hasPinProtectedKey
 } from '@services/cryptoService';
 import { benchmarkNodes } from '@services/nodeService';
-import { bridgeService } from '@services/bridgeService';
 import { LanguageProvider, useTranslation } from '@contexts/LanguageContext';
 import { NotificationProvider, useNotification } from '@contexts/NotificationContext';
 import { storageService } from '@services/storageService';
@@ -142,16 +141,6 @@ function AppContent() {
   const [historyLoadingKeys, setHistoryLoadingKeys] = useState<Record<string, boolean>>({});
   const [needsSave, setNeedsSave] = useState(false);
 
-  const buildBridgeSyncPayload = (accounts: Account[]): SyncPayload => ({
-    timestamp: Date.now(),
-    accounts,
-    settings: {
-      useGoogleAuth: walletState.useGoogleAuth,
-      useBiometrics: walletState.useBiometrics,
-      useDeviceAuth: walletState.useDeviceAuth,
-      useTOTP: walletState.useTOTP
-    }
-  });
   const [web3Context, setWeb3Context] = useState<string | null>(null);
 
   // Notifications
@@ -384,35 +373,16 @@ function AppContent() {
     };
   }, []);
 
-  // 1.5. Bridge PIN Validation Listener
-  useEffect(() => {
-    bridgeService.onValidatePIN = async (pin) => {
-      try {
-        // Step 1: Try direct unlock (Password mode)
-        let vault = await unlockVault(pin);
+  // Pairing: the phone proves it knows this extension's password (or 6-digit PIN).
+  const checkPairingPassword = async (password: string): Promise<Account[] | null> => {
+    let vault = await unlockVault(password);
+    if (!vault && password.length === 6 && (await hasPinProtectedKey())) {
+      const internalKey = await loadInternalKeyWithPin(password);
+      if (internalKey) vault = await unlockVault(internalKey);
+    }
+    return vault ? vault.accounts : null;
+  };
 
-        // Step 2: Try PIN-protected internal key resolution (for PIN mode)
-        if (!vault && pin && pin.length === 6) {
-          const hasPin = await hasPinProtectedKey();
-          if (hasPin) {
-            const internalKey = await loadInternalKeyWithPin(pin);
-            if (internalKey) {
-              vault = await unlockVault(internalKey);
-            }
-          }
-        }
-
-        if (vault) {
-          bridgeService.syncAccounts(buildBridgeSyncPayload(vault.accounts));
-          showNotification("Mobile device paired and synced!", "success");
-        } else {
-          showNotification("Pairing failed: Invalid PIN or Password", "error");
-        }
-      } catch (e) {
-        showNotification("Pairing failed: Error validating credentials", "error");
-      }
-    };
-  }, [showNotification]);
 
   // 2. Load Initial State & Session
   useEffect(() => {
@@ -664,46 +634,20 @@ function AppContent() {
     }
   };
 
-  const handleDeviceSyncImport = async (payload: SyncPayload) => {
-    const mergedAccounts = [...walletState.accounts];
-    let added = 0;
-
-    payload.accounts.forEach((account) => {
-      if (!mergedAccounts.find((candidate) => candidate.name === account.name && candidate.chain === account.chain)) {
-        mergedAccounts.push(account);
-        added += 1;
-      }
-    });
-
-    const nextState: WalletState = {
-      ...walletState,
-      accounts: mergedAccounts,
-      useGoogleAuth: payload.settings?.useGoogleAuth ?? walletState.useGoogleAuth,
-      useBiometrics: payload.settings?.useBiometrics ?? walletState.useBiometrics,
-      useDeviceAuth: payload.settings?.useDeviceAuth ?? walletState.useDeviceAuth,
-      useTOTP: payload.settings?.useTOTP ?? walletState.useTOTP,
-      encryptedMaster: walletState.encryptedMaster || mergedAccounts.length > 0
-    };
-
-    setWalletState(nextState);
-
+  // Saves the account changes decided on the phone during pairing.
+  const applyPairingChanges = async (upsert: Account[], remove: AccountRef[]) => {
+    const accounts = applyRemoteChanges(walletState.accounts, upsert, remove);
+    const encrypted = walletState.encryptedMaster;
+    setWalletState(prev => ({ ...prev, accounts, encryptedMaster: prev.encryptedMaster || accounts.length > 0 }));
     if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.session) {
-      chrome.storage.session.set({ session_accounts: mergedAccounts });
+      chrome.storage.session.set({ session_accounts: accounts });
     }
-
-    try {
-      if (!walletState.encryptedMaster) {
-        await enablePasswordless(mergedAccounts);
-      } else {
-        await saveVault('cached', { accounts: mergedAccounts, lastUpdated: Date.now() });
-      }
-      showNotification(`Transfer complete. Added ${added} account${added === 1 ? '' : 's'}.`, 'success');
-      preloadHistory(mergedAccounts, false, true);
-    } catch (error) {
-      console.error('Device transfer save failed:', error);
-      showNotification('The wallet was received but could not be persisted safely.', 'error');
-      throw error;
+    if (!encrypted) {
+      await enablePasswordless(accounts);
+    } else {
+      await saveVault('cached', { accounts, lastUpdated: Date.now() });
     }
+    preloadHistory(accounts, false, true);
   };
 
   const handleUpdateAccount = (updatedAccount: Account) => {
@@ -1033,7 +977,8 @@ function AppContent() {
               setWalletState={setWalletState}
               onEdit={(acc: Account) => setManagingAccount(acc)}
               onImport={() => setShowImport(true)}
-              onSyncImport={handleDeviceSyncImport}
+              onPair={() => setShowBridge(true)}
+              pairTarget="phone"
             />
           )}
 
@@ -1109,9 +1054,10 @@ function AppContent() {
       )}
 
       {showBridge && (
-        <BridgeModal
+        <PairPhoneModal
           onClose={() => setShowBridge(false)}
-          onSync={() => bridgeService.syncAccounts(buildBridgeSyncPayload(walletState.accounts))}
+          checkPassword={checkPairingPassword}
+          applyChanges={applyPairingChanges}
         />
       )}
     </div>

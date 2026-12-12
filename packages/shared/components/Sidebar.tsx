@@ -66,7 +66,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             window.dispatchEvent(event);
           }}
           icon={<path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v1m-3 3l3 3m6-3l3 3M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />}
-          label={t('sidebar.pair') || "Pair Mobile"}
+          label={t('pair.cta_phone')}
         />
         <div className="h-px w-8 bg-dark-600 my-1 shrink-0" />
         <NavIcon
