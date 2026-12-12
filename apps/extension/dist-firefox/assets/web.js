@@ -24,7 +24,7 @@ class PreferencesWeb extends WebPlugin {
         this.impl.removeItem(this.applyPrefix(options.key));
     }
     async keys() {
-        const keys = this.rawKeys().map(k => k.substring(this.prefix.length));
+        const keys = this.rawKeys().map((k) => k.substring(this.prefix.length));
         return { keys };
     }
     async clear() {
@@ -37,7 +37,7 @@ class PreferencesWeb extends WebPlugin {
         const migrated = [];
         const existing = [];
         const oldprefix = '_cap_';
-        const keys = Object.keys(this.impl).filter(k => k.indexOf(oldprefix) === 0);
+        const keys = Object.keys(this.impl).filter((k) => k.indexOf(oldprefix) === 0);
         for (const oldkey of keys) {
             const key = oldkey.substring(oldprefix.length);
             const value = (_a = this.impl.getItem(oldkey)) !== null && _a !== void 0 ? _a : '';
@@ -54,7 +54,7 @@ class PreferencesWeb extends WebPlugin {
     }
     async removeOld() {
         const oldprefix = '_cap_';
-        const keys = Object.keys(this.impl).filter(k => k.indexOf(oldprefix) === 0);
+        const keys = Object.keys(this.impl).filter((k) => k.indexOf(oldprefix) === 0);
         for (const oldkey of keys) {
             this.impl.removeItem(oldkey);
         }
@@ -66,7 +66,7 @@ class PreferencesWeb extends WebPlugin {
         return this.group === 'NativeStorage' ? '' : `${this.group}.`;
     }
     rawKeys() {
-        return Object.keys(this.impl).filter(k => k.indexOf(this.prefix) === 0);
+        return Object.keys(this.impl).filter((k) => k.indexOf(this.prefix) === 0);
     }
     applyPrefix(key) {
         return this.prefix + key;

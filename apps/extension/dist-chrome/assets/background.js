@@ -133,17 +133,6 @@ const refreshHistoryFromSession = async () => {
   }
 };
 
-chrome.runtime.onInstalled.addListener(async () => {
-  try {
-    chrome.alarms.clear("offscreenKeepAlive");
-    await chrome.storage.local.remove(["gravity_chat_creds", "gravity_push_sub"]);
-    chrome.action.setBadgeText({ text: "" });
-    const subscription = await self.registration?.pushManager?.getSubscription();
-    await subscription?.unsubscribe();
-  } catch (e) {
-    console.warn("Gravity: could not remove the old chat data", e);
-  }
-});
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === "rpcBenchmark") {
     runBenchmark();

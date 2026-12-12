@@ -18,7 +18,6 @@ import {
   HistoryItem
 } from '@services/chainService'
 import { ensureMobileInternalKey, getVault, saveVault, tryRestoreSession, unlockVaultWithCachedSession } from '@services/cryptoService'
-import { clearLegacyChatData } from '@services/legacyChatCleanup'
 import { storageService } from '@services/storageService'
 import { scanGravityQrCode } from './services/gravityQrScanner'
 import 'gravity-shared/styles/global.css'
@@ -102,10 +101,6 @@ function MobileContent() {
   const [isRefreshingWallets, setIsRefreshingWallets] = useState(false)
   const historyCacheRef = useRef<HistoryCache>({})
   const historySyncInFlightRef = useRef<Set<string>>(new Set())
-
-  useEffect(() => {
-    clearLegacyChatData()
-  }, [])
 
   useEffect(() => {
     storageService.getItem(LAST_WALLET_CHAIN_STORAGE_KEY)

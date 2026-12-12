@@ -1,6 +1,5 @@
 import { Component, ReactNode, useState, useEffect, useRef } from 'react';
 import { Account, Chain, ViewState, WalletState, Vault } from '@types';
-import { clearLegacyChatData } from '@services/legacyChatCleanup';
 import { LockScreen } from '@components/LockScreen';
 import { Sidebar } from '@components/Sidebar';
 import { Landing } from '@components/Landing';
@@ -383,10 +382,6 @@ function AppContent() {
       window.removeEventListener('open-bridge', handleOpenBridge);
       window.removeEventListener('open-pair', handleOpenPair);
     };
-  }, []);
-
-  useEffect(() => {
-    clearLegacyChatData();
   }, []);
 
   // 1.5. Bridge PIN Validation Listener

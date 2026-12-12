@@ -3,48 +3,73 @@ import { _ as __vitePreload, r as reactExports, j as jsxRuntimeExports, R as Rea
 import { y as global, z as requireCryptoBrowserify, V as ViewState, C as Chain, A as checkAccountExists, o as formatAssetAmount, p as broadcastPowerUp, q as broadcastPowerDown, t as broadcastDelegation, B as broadcastSavingsDeposit, D as broadcastSavingsWithdraw, E as fetchAccountData, F as broadcastRCDelegate, G as broadcastRCUndelegate, H as broadcastBulkTransfer, e as broadcastCustomJson, I as fetchCustomJsonEventsForAccounts, J as calculateThresholdProgress, K as getAccountAuthorities, L as createUnsignedTransaction, M as signTransactionEnvelope, N as selectBroadcastSignatures, O as broadcastSignedTransaction, P as indexBrowserExports, Q as indexBrowserExports$1, v as validateAccountKeys, n as normalizeKeyType, c as broadcastTransfer, d as broadcastVote, s as signMessage, x as encodeMemo, w as decodeMemo, h as selectBroadcastKey, j as broadcastOperations, u as broadcastWitnessVote, R as fetchBalances, S as detectWeb3Context, b as benchmarkNodes } from './chainService.js';
 import { a as Buffer, g as getDefaultExportFromCjs } from './index.js';
 
-/*! Capacitor: https://capacitorjs.com/ - MIT License */
-const createCapacitorPlatforms = (win) => {
-    const defaultPlatformMap = new Map();
-    defaultPlatformMap.set('web', { name: 'web' });
-    const capPlatforms = win.CapacitorPlatforms || {
-        currentPlatform: { name: 'web' },
-        platforms: defaultPlatformMap,
-    };
-    const addPlatform = (name, platform) => {
-        capPlatforms.platforms.set(name, platform);
-    };
-    const setPlatform = (name) => {
-        if (capPlatforms.platforms.has(name)) {
-            capPlatforms.currentPlatform = capPlatforms.platforms.get(name);
-        }
-    };
-    capPlatforms.addPlatform = addPlatform;
-    capPlatforms.setPlatform = setPlatform;
-    return capPlatforms;
+const authenticateWithGoogle = async () => {
+  return new Promise((resolve) => {
+    setTimeout(() => {
+      resolve({ id: "google_user_123", email: "user@example.com" });
+    }, 1e3);
+  });
 };
-const initPlatforms = (win) => (win.CapacitorPlatforms = createCapacitorPlatforms(win));
-/**
- * @deprecated Set `CapacitorCustomPlatform` on the window object prior to runtime executing in the web app instead
- */
-const CapacitorPlatforms = /*#__PURE__*/ initPlatforms((typeof globalThis !== 'undefined'
-    ? globalThis
-    : typeof self !== 'undefined'
-        ? self
-        : typeof window !== 'undefined'
-            ? window
-            : typeof global !== 'undefined'
-                ? global
-                : {}));
-/**
- * @deprecated Set `CapacitorCustomPlatform` on the window object prior to runtime executing in the web app instead
- */
-CapacitorPlatforms.addPlatform;
-/**
- * @deprecated Set `CapacitorCustomPlatform` on the window object prior to runtime executing in the web app instead
- */
-CapacitorPlatforms.setPlatform;
+const authenticateWithDevice = async () => {
+  return new Promise((resolve) => {
+    setTimeout(() => {
+      resolve({ id: "device_user_123" });
+    }, 1e3);
+  });
+};
+const isBiometricsAvailable = async () => {
+  if (!window.PublicKeyCredential) return false;
+  try {
+    const available = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+    return available;
+  } catch (e) {
+    console.warn("Biometric check failed or not supported in this context", e);
+    return false;
+  }
+};
+const registerBiometrics = async () => {
+  try {
+    const challenge = new Uint8Array(32);
+    window.crypto.getRandomValues(challenge);
+    const host = window.location.hostname || "";
+    const isValidDomain = host.includes(".") && host.length < 40;
+    const publicKeyCredentialCreationOptions = {
+      challenge,
+      rp: {
+        name: "Gravity Wallet",
+        id: isValidDomain ? host : void 0
+      },
+      user: {
+        id: window.crypto.getRandomValues(new Uint8Array(16)),
+        name: "gravity_user_" + Math.floor(Math.random() * 1e4),
+        displayName: "Gravity Wallet Owner"
+      },
+      pubKeyCredParams: [
+        { alg: -7, type: "public-key" },
+        // ES256
+        { alg: -257, type: "public-key" },
+        // RS256
+        { alg: -8, type: "public-key" }
+        // Ed25519
+      ],
+      authenticatorSelection: {
+        userVerification: "required",
+        residentKey: "preferred"
+      },
+      timeout: 12e4,
+      attestation: "none"
+    };
+    const credential = await navigator.credentials.create({
+      publicKey: publicKeyCredentialCreationOptions
+    });
+    return !!credential;
+  } catch (error) {
+    console.error("Biometric registration failed:", error);
+    return false;
+  }
+};
 
+/*! Capacitor: https://capacitorjs.com/ - MIT License */
 var ExceptionCode;
 (function (ExceptionCode) {
     /**
@@ -85,23 +110,14 @@ const getPlatformId = (win) => {
 };
 
 const createCapacitor = (win) => {
-    var _a, _b, _c, _d, _e;
     const capCustomPlatform = win.CapacitorCustomPlatform || null;
     const cap = win.Capacitor || {};
     const Plugins = (cap.Plugins = cap.Plugins || {});
-    /**
-     * @deprecated Use `capCustomPlatform` instead, default functions like registerPlugin will function with the new object.
-     */
-    const capPlatforms = win.CapacitorPlatforms;
-    const defaultGetPlatform = () => {
-        return capCustomPlatform !== null
-            ? capCustomPlatform.name
-            : getPlatformId(win);
+    const getPlatform = () => {
+        return capCustomPlatform !== null ? capCustomPlatform.name : getPlatformId(win);
     };
-    const getPlatform = ((_a = capPlatforms === null || capPlatforms === void 0 ? void 0 : capPlatforms.currentPlatform) === null || _a === void 0 ? void 0 : _a.getPlatform) || defaultGetPlatform;
-    const defaultIsNativePlatform = () => getPlatform() !== 'web';
-    const isNativePlatform = ((_b = capPlatforms === null || capPlatforms === void 0 ? void 0 : capPlatforms.currentPlatform) === null || _b === void 0 ? void 0 : _b.isNativePlatform) || defaultIsNativePlatform;
-    const defaultIsPluginAvailable = (pluginName) => {
+    const isNativePlatform = () => getPlatform() !== 'web';
+    const isPluginAvailable = (pluginName) => {
         const plugin = registeredPlugins.get(pluginName);
         if (plugin === null || plugin === void 0 ? void 0 : plugin.platforms.has(getPlatform())) {
             // JS implementation available for the current platform.
@@ -113,16 +129,10 @@ const createCapacitor = (win) => {
         }
         return false;
     };
-    const isPluginAvailable = ((_c = capPlatforms === null || capPlatforms === void 0 ? void 0 : capPlatforms.currentPlatform) === null || _c === void 0 ? void 0 : _c.isPluginAvailable) ||
-        defaultIsPluginAvailable;
-    const defaultGetPluginHeader = (pluginName) => { var _a; return (_a = cap.PluginHeaders) === null || _a === void 0 ? void 0 : _a.find(h => h.name === pluginName); };
-    const getPluginHeader = ((_d = capPlatforms === null || capPlatforms === void 0 ? void 0 : capPlatforms.currentPlatform) === null || _d === void 0 ? void 0 : _d.getPluginHeader) || defaultGetPluginHeader;
+    const getPluginHeader = (pluginName) => { var _a; return (_a = cap.PluginHeaders) === null || _a === void 0 ? void 0 : _a.find((h) => h.name === pluginName); };
     const handleError = (err) => win.console.error(err);
-    const pluginMethodNoop = (_target, prop, pluginName) => {
-        return Promise.reject(`${pluginName} does not have an implementation of "${prop}".`);
-    };
     const registeredPlugins = new Map();
-    const defaultRegisterPlugin = (pluginName, jsImplementations = {}) => {
+    const registerPlugin = (pluginName, jsImplementations = {}) => {
         const registeredPlugin = registeredPlugins.get(pluginName);
         if (registeredPlugin) {
             console.warn(`Capacitor plugin "${pluginName}" already registered. Cannot register plugins twice.`);
@@ -138,9 +148,7 @@ const createCapacitor = (win) => {
                         ? (jsImplementation = await jsImplementations[platform]())
                         : (jsImplementation = jsImplementations[platform]);
             }
-            else if (capCustomPlatform !== null &&
-                !jsImplementation &&
-                'web' in jsImplementations) {
+            else if (capCustomPlatform !== null && !jsImplementation && 'web' in jsImplementations) {
                 jsImplementation =
                     typeof jsImplementations['web'] === 'function'
                         ? (jsImplementation = await jsImplementations['web']())
@@ -151,7 +159,7 @@ const createCapacitor = (win) => {
         const createPluginMethod = (impl, prop) => {
             var _a, _b;
             if (pluginHeader) {
-                const methodHeader = pluginHeader === null || pluginHeader === void 0 ? void 0 : pluginHeader.methods.find(m => prop === m.name);
+                const methodHeader = pluginHeader === null || pluginHeader === void 0 ? void 0 : pluginHeader.methods.find((m) => prop === m.name);
                 if (methodHeader) {
                     if (methodHeader.rtype === 'promise') {
                         return (options) => cap.nativePromise(pluginName, prop.toString(), options);
@@ -174,7 +182,7 @@ const createCapacitor = (win) => {
         const createPluginMethodWrapper = (prop) => {
             let remove;
             const wrapper = (...args) => {
-                const p = loadPluginImplementation().then(impl => {
+                const p = loadPluginImplementation().then((impl) => {
                     const fn = createPluginMethod(impl, prop);
                     if (fn) {
                         const p = fn(...args);
@@ -202,15 +210,16 @@ const createCapacitor = (win) => {
         const addListener = createPluginMethodWrapper('addListener');
         const removeListener = createPluginMethodWrapper('removeListener');
         const addListenerNative = (eventName, callback) => {
-            const call = addListener({ eventName }, callback);
+            // keep only the callback id: the wrapper promise's `remove` closure retains the callback
+            const call = addListener({ eventName }, callback).then((callbackId) => callbackId);
             const remove = async () => {
                 const callbackId = await call;
-                removeListener({
+                await removeListener({
                     eventName,
                     callbackId,
-                }, callback);
+                });
             };
-            const p = new Promise(resolve => call.then(() => resolve({ remove })));
+            const p = new Promise((resolve) => call.then(() => resolve({ remove })));
             p.remove = async () => {
                 console.warn(`Using addListener() without 'await' is deprecated.`);
                 await remove();
@@ -238,30 +247,22 @@ const createCapacitor = (win) => {
         registeredPlugins.set(pluginName, {
             name: pluginName,
             proxy,
-            platforms: new Set([
-                ...Object.keys(jsImplementations),
-                ...(pluginHeader ? [platform] : []),
-            ]),
+            platforms: new Set([...Object.keys(jsImplementations), ...(pluginHeader ? [platform] : [])]),
         });
         return proxy;
     };
-    const registerPlugin = ((_e = capPlatforms === null || capPlatforms === void 0 ? void 0 : capPlatforms.currentPlatform) === null || _e === void 0 ? void 0 : _e.registerPlugin) || defaultRegisterPlugin;
     // Add in convertFileSrc for web, it will already be available in native context
     if (!cap.convertFileSrc) {
-        cap.convertFileSrc = filePath => filePath;
+        cap.convertFileSrc = (filePath) => filePath;
     }
     cap.getPlatform = getPlatform;
     cap.handleError = handleError;
     cap.isNativePlatform = isNativePlatform;
     cap.isPluginAvailable = isPluginAvailable;
-    cap.pluginMethodNoop = pluginMethodNoop;
     cap.registerPlugin = registerPlugin;
     cap.Exception = CapacitorException;
     cap.DEBUG = !!cap.DEBUG;
     cap.isLoggingEnabled = !!cap.isLoggingEnabled;
-    // Deprecated props
-    cap.platform = cap.getPlatform();
-    cap.isNative = cap.isNativePlatform();
     return cap;
 };
 const initCapacitorGlobal = (win) => (win.Capacitor = createCapacitor(win));
@@ -276,26 +277,15 @@ const Capacitor = /*#__PURE__*/ initCapacitorGlobal(typeof globalThis !== 'undef
                 ? global
                 : {});
 const registerPlugin = Capacitor.registerPlugin;
-/**
- * @deprecated Provided for backwards compatibility for Capacitor v2 plugins.
- * Capacitor v3 plugins should import the plugin directly. This "Plugins"
- * export is deprecated in v3, and will be removed in v4.
- */
-Capacitor.Plugins;
 
 /**
  * Base class web plugins should extend.
  */
 class WebPlugin {
-    constructor(config) {
+    constructor() {
         this.listeners = {};
         this.retainedEventArguments = {};
         this.windowListeners = {};
-        if (config) {
-            // TODO: add link to upgrade guide
-            console.warn(`Capacitor WebPlugin "${config.name}" config object was deprecated in v3 and will be removed in v4.`);
-            this.config = config;
-        }
     }
     addListener(eventName, listenerFunc) {
         let firstListener = false;
@@ -338,17 +328,18 @@ class WebPlugin {
             }
             return;
         }
-        listeners.forEach(listener => listener(data));
+        listeners.forEach((listener) => listener(data));
     }
     hasListeners(eventName) {
-        return !!this.listeners[eventName].length;
+        var _a;
+        return !!((_a = this.listeners[eventName]) === null || _a === void 0 ? void 0 : _a.length);
     }
     registerWindowListener(windowEventName, pluginEventName) {
         this.windowListeners[pluginEventName] = {
             registered: false,
             windowEventName,
             pluginEventName,
-            handler: event => {
+            handler: (event) => {
                 this.notifyListeners(pluginEventName, event);
             },
         };
@@ -365,7 +356,9 @@ class WebPlugin {
             return;
         }
         const index = listeners.indexOf(listenerFunc);
-        this.listeners[eventName].splice(index, 1);
+        if (index !== -1) {
+            this.listeners[eventName].splice(index, 1);
+        }
         // If there are no more listeners for this type of event,
         // remove the window listener
         if (!this.listeners[eventName].length) {
@@ -389,7 +382,7 @@ class WebPlugin {
             return;
         }
         delete this.retainedEventArguments[eventName];
-        args.forEach(arg => {
+        args.forEach((arg) => {
             this.notifyListeners(eventName, arg);
         });
     }
@@ -412,7 +405,7 @@ class CapacitorCookiesPluginWeb extends WebPlugin {
     async getCookies() {
         const cookies = document.cookie;
         const cookieMap = {};
-        cookies.split(';').forEach(cookie => {
+        cookies.split(';').forEach((cookie) => {
             if (cookie.length <= 0)
                 return;
             // Replace first "=" with CAP_COOKIE to prevent splitting on additional "="
@@ -429,11 +422,9 @@ class CapacitorCookiesPluginWeb extends WebPlugin {
             const encodedKey = encode$1(options.key);
             const encodedValue = encode$1(options.value);
             // Clean & sanitize options
-            const expires = `; expires=${(options.expires || '').replace('expires=', '')}`; // Default is "; expires="
+            const expires = options.expires ? `; expires=${options.expires.replace('expires=', '')}` : '';
             const path = (options.path || '/').replace('path=', ''); // Default is "path=/"
-            const domain = options.url != null && options.url.length > 0
-                ? `domain=${options.url}`
-                : '';
+            const domain = options.url != null && options.url.length > 0 ? `domain=${options.url}` : '';
             document.cookie = `${encodedKey}=${encodedValue || ''}${expires}; path=${path}; ${domain};`;
         }
         catch (error) {
@@ -452,9 +443,7 @@ class CapacitorCookiesPluginWeb extends WebPlugin {
         try {
             const cookies = document.cookie.split(';') || [];
             for (const cookie of cookies) {
-                document.cookie = cookie
-                    .replace(/^ +/, '')
-                    .replace(/=.*/, `=;expires=${new Date().toUTCString()};path=/`);
+                document.cookie = cookie.replace(/^ +/, '').replace(/=.*/, `=;expires=${new Date().toUTCString()};path=/`);
             }
         }
         catch (error) {
@@ -483,9 +472,7 @@ const readBlobAsBase64 = async (blob) => new Promise((resolve, reject) => {
     reader.onload = () => {
         const base64String = reader.result;
         // remove prefix "data:application/pdf;base64,"
-        resolve(base64String.indexOf(',') >= 0
-            ? base64String.split(',')[1]
-            : base64String);
+        resolve(base64String.indexOf(',') >= 0 ? base64String.split(',')[1] : base64String);
     };
     reader.onerror = (error) => reject(error);
     reader.readAsDataURL(blob);
@@ -496,7 +483,7 @@ const readBlobAsBase64 = async (blob) => new Promise((resolve, reject) => {
  */
 const normalizeHttpHeaders = (headers = {}) => {
     const originalKeys = Object.keys(headers);
-    const loweredKeys = Object.keys(headers).map(k => k.toLocaleLowerCase());
+    const loweredKeys = Object.keys(headers).map((k) => k.toLocaleLowerCase());
     const normalized = loweredKeys.reduce((acc, key, index) => {
         acc[key] = headers[originalKeys[index]];
         return acc;
@@ -517,7 +504,7 @@ const buildUrlParams = (params, shouldEncode = true) => {
         let item;
         if (Array.isArray(value)) {
             item = '';
-            value.forEach(str => {
+            value.forEach((str) => {
                 encodedValue = shouldEncode ? encodeURIComponent(str) : str;
                 item += `${key}=${encodedValue}&`;
             });
@@ -555,8 +542,7 @@ const buildRequestInit = (options, extra = {}) => {
         }
         output.body = params.toString();
     }
-    else if (type.includes('multipart/form-data') ||
-        options.data instanceof FormData) {
+    else if (type.includes('multipart/form-data') || options.data instanceof FormData) {
         const form = new FormData();
         if (options.data instanceof FormData) {
             options.data.forEach((value, key) => {
@@ -573,8 +559,7 @@ const buildRequestInit = (options, extra = {}) => {
         headers.delete('content-type'); // content-type will be set by `window.fetch` to includy boundary
         output.headers = headers;
     }
-    else if (type.includes('application/json') ||
-        typeof options.data === 'object') {
+    else if (type.includes('application/json') || typeof options.data === 'object') {
         output.body = JSON.stringify(options.data);
     }
     return output;
@@ -664,9 +649,72 @@ class CapacitorHttpPluginWeb extends WebPlugin {
 registerPlugin('CapacitorHttp', {
     web: () => new CapacitorHttpPluginWeb(),
 });
+/******** END HTTP PLUGIN ********/
+/******** SYSTEM BARS PLUGIN ********/
+/**
+ * Available status bar styles.
+ */
+var SystemBarsStyle;
+(function (SystemBarsStyle) {
+    /**
+     * Light system bar content on a dark background.
+     *
+     * @since 8.0.0
+     */
+    SystemBarsStyle["Dark"] = "DARK";
+    /**
+     * For dark system bar content on a light background.
+     *
+     * @since 8.0.0
+     */
+    SystemBarsStyle["Light"] = "LIGHT";
+    /**
+     * The style is based on the device appearance or the underlying content.
+     * If the device is using Dark mode, the system bars content will be light.
+     * If the device is using Light mode, the system bars content will be dark.
+     *
+     * @since 8.0.0
+     */
+    SystemBarsStyle["Default"] = "DEFAULT";
+})(SystemBarsStyle || (SystemBarsStyle = {}));
+/**
+ * Available system bar types.
+ */
+var SystemBarType;
+(function (SystemBarType) {
+    /**
+     * The top status bar on both Android and iOS.
+     *
+     * @since 8.0.0
+     */
+    SystemBarType["StatusBar"] = "StatusBar";
+    /**
+     * The navigation bar (or gesture bar on iOS) on both Android and iOS.
+     *
+     * @since 8.0.0
+     */
+    SystemBarType["NavigationBar"] = "NavigationBar";
+})(SystemBarType || (SystemBarType = {}));
+class SystemBarsPluginWeb extends WebPlugin {
+    async setStyle() {
+        this.unavailable('not available for web');
+    }
+    async setAnimation() {
+        this.unavailable('not available for web');
+    }
+    async show() {
+        this.unavailable('not available for web');
+    }
+    async hide() {
+        this.unavailable('not available for web');
+    }
+}
+registerPlugin('SystemBars', {
+    web: () => new SystemBarsPluginWeb(),
+});
 
 const Preferences = registerPlugin('Preferences', {
-    web: () => __vitePreload(() => import('./web.js'),true              ?__vite__mapDeps([0,1,2,3,4]):void 0,import.meta.url).then(m => new m.PreferencesWeb()),
+    web: () => __vitePreload(() => import('./web.js'),true              ?__vite__mapDeps([0,1,2,3,4]):void 0,import.meta.url).then((m) => new m.PreferencesWeb()),
 });
 
 const isNativePlatform = () => {
@@ -798,88 +846,6 @@ const storageService = {
       });
     }
     localStorage.clear();
-  }
-};
-
-const CHAT_PREFIX = "gravity_chat_";
-const STORED_CHAT_KEYS = ["gravity_chat_key", "gravity_chat_pub"];
-async function clearLegacyChatData() {
-  try {
-    const stale = [];
-    for (let i = 0; i < localStorage.length; i += 1) {
-      const key = localStorage.key(i);
-      if (key && key.startsWith(CHAT_PREFIX)) stale.push(key);
-    }
-    stale.forEach((key) => localStorage.removeItem(key));
-    await Promise.all(STORED_CHAT_KEYS.map((key) => storageService.removeItem(key)));
-  } catch (e) {
-    console.warn("Gravity: could not remove the old chat data", e);
-  }
-}
-
-const authenticateWithGoogle = async () => {
-  return new Promise((resolve) => {
-    setTimeout(() => {
-      resolve({ id: "google_user_123", email: "user@example.com" });
-    }, 1e3);
-  });
-};
-const authenticateWithDevice = async () => {
-  return new Promise((resolve) => {
-    setTimeout(() => {
-      resolve({ id: "device_user_123" });
-    }, 1e3);
-  });
-};
-const isBiometricsAvailable = async () => {
-  if (!window.PublicKeyCredential) return false;
-  try {
-    const available = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
-    return available;
-  } catch (e) {
-    console.warn("Biometric check failed or not supported in this context", e);
-    return false;
-  }
-};
-const registerBiometrics = async () => {
-  try {
-    const challenge = new Uint8Array(32);
-    window.crypto.getRandomValues(challenge);
-    const host = window.location.hostname || "";
-    const isValidDomain = host.includes(".") && host.length < 40;
-    const publicKeyCredentialCreationOptions = {
-      challenge,
-      rp: {
-        name: "Gravity Wallet",
-        id: isValidDomain ? host : void 0
-      },
-      user: {
-        id: window.crypto.getRandomValues(new Uint8Array(16)),
-        name: "gravity_user_" + Math.floor(Math.random() * 1e4),
-        displayName: "Gravity Wallet Owner"
-      },
-      pubKeyCredParams: [
-        { alg: -7, type: "public-key" },
-        // ES256
-        { alg: -257, type: "public-key" },
-        // RS256
-        { alg: -8, type: "public-key" }
-        // Ed25519
-      ],
-      authenticatorSelection: {
-        userVerification: "required",
-        residentKey: "preferred"
-      },
-      timeout: 12e4,
-      attestation: "none"
-    };
-    const credential = await navigator.credentials.create({
-      publicKey: publicKeyCredentialCreationOptions
-    });
-    return !!credential;
-  } catch (error) {
-    console.error("Biometric registration failed:", error);
-    return false;
   }
 };
 
@@ -5763,31 +5729,8 @@ const translations = {
     "rc.success": "RC delegation updated successfully!",
     "rc.not_available": "RC Not Available",
     "rc.delegate_info": "Delegating RC allows accounts to perform more operations on Hive.",
-    "rc.undelegate_info": "This will remove the RC delegation from this account.",
+    "rc.undelegate_info": "This will remove the RC delegation from this account."
     // Mobile Permissions
-    "mobile.dapp_permissions": "dApp Permissions",
-    "mobile.permissions_desc": "These dApps have permission to sign operations automatically.",
-    "mobile.no_permissions": "No permissions granted",
-    "mobile.revoke": "Revoke",
-    "mobile.domain": "Domain",
-    "mobile.access": "Access",
-    "mobile.sign_request": "Sign Request",
-    "mobile.operation": "Operation",
-    "mobile.details": "Details",
-    "mobile.remember_permission": "Remember this permission",
-    "mobile.remember_permission_desc": "Auto-approve future requests from this site",
-    "mobile.duration": "Duration",
-    "mobile.1day": "1 Day",
-    "mobile.1week": "1 Week",
-    "mobile.1month": "1 Month",
-    "mobile.sign_warning": "Only approve if you trust this site. This action cannot be undone.",
-    "mobile.operation_transfer": "Transfer",
-    "mobile.operation_vote": "Vote",
-    "mobile.operation_post": "Post",
-    "mobile.operation_comment": "Comment",
-    "mobile.operation_delegate": "Delegate",
-    "mobile.operation_powerup": "Power Up",
-    "mobile.operation_powerdown": "Power Down"
   },
   es: {
     "landing.welcome": "Bienvenido",
@@ -5822,6 +5765,7 @@ const translations = {
     "header.add": "Añadir Cuenta",
     "common.cancel": "Cancelar",
     "common.confirm": "Confirmar",
+    "common.confirm_operation": "Confirmar Operación",
     "common.close": "Cerrar",
     "common.processing": "Procesando...",
     "common.recent_recipients": "Recipientes Recientes",
@@ -6265,29 +6209,6 @@ const translations = {
     "help.btn_rc": "Delegar Créditos de Recursos para ayudar a otros a transaccionar (solo Hive).",
     "help.section_actions": "Acciones de Cuenta",
     // Mobile Permissions
-    "mobile.dapp_permissions": "Permisos de dApp",
-    "mobile.permissions_desc": "Estas dApps tienen acceso a firmar operaciones automáticamente.",
-    "mobile.no_permissions": "No hay permisos concedidos",
-    "mobile.revoke": "Revocar",
-    "mobile.domain": "Dominio",
-    "mobile.access": "Acceso",
-    "mobile.sign_request": "Solicitud de Firma",
-    "mobile.operation": "Operación",
-    "mobile.details": "Detalles",
-    "mobile.remember_permission": "Recordar este permiso",
-    "mobile.remember_permission_desc": "Auto-aprobar futuras solicitudes de este sitio",
-    "mobile.duration": "Duración",
-    "mobile.1day": "1 Día",
-    "mobile.1week": "1 Semana",
-    "mobile.1month": "1 Mes",
-    "mobile.sign_warning": "Solo aprueba si confías en este sitio. Esta acción no se puede deshacer.",
-    "mobile.operation_transfer": "Transferencia",
-    "mobile.operation_vote": "Votar",
-    "mobile.operation_post": "Publicar",
-    "mobile.operation_comment": "Comentar",
-    "mobile.operation_delegate": "Delegar",
-    "mobile.operation_powerup": "Power Up",
-    "mobile.operation_powerdown": "Power Down",
     "help.section_navigation": "Navegación Principal",
     "help.2fa_title": "Autenticación de Dos Factores",
     "help.2fa_multi_app_question": "¿Puedo usar múltiples apps? (Aegis + Google Auth)",
@@ -6310,6 +6231,8 @@ const translations = {
     "power.recipient_placeholder": "usuario",
     "power.recipient_hint": "Deja tu usuario para hacer power up a ti mismo",
     "power.delegatee": "Delegar A",
+    "power.stop_powerdown_confirm": "Esto detendrá tu power down activo.",
+    "power.operation_type": "Tipo de Operación",
     "power.delegatee_placeholder": "usuario",
     "power.amount_token": "Cantidad ({token})",
     "power.amount_vests": "Cantidad ({power})",
@@ -6812,7 +6735,115 @@ const translations = {
     "rc.success": "Délégation RC mise à jour avec succès !",
     "rc.not_available": "RC Non Disponible",
     "rc.delegate_info": "Déléguer des RC permet aux comptes d'effectuer plus d'opérations sur Hive.",
-    "rc.undelegate_info": "Ceci supprimera la délégation RC de ce compte."
+    "rc.undelegate_info": "Ceci supprimera la délégation RC de ce compte.",
+    "common.confirm_operation": "Confirmer l'opération",
+    "multisig.progress_title": "Progression de l'autorisation MultiSig",
+    "multisig.status_ready": "Prête à être diffusée",
+    "multisig.status_collecting": "Collecte des signatures",
+    "multisig.weight_label": "Poids",
+    "multisig.threshold_label": "Seuil",
+    "multisig.authorities_title": "Autorités requises",
+    "multisig.you_label": "(VOUS)",
+    "multisig.how_it_works": "**Fonctionnement :** ce compte est protégé par des signatures multiples. Chaque signataire a un « Poids » défini. Dès que le poids total atteint le « Seuil » de {threshold}, la transaction peut être officiellement diffusée sur la blockchain.",
+    "multisig.success_done": "Transaction terminée !",
+    "multisig.reuse": "Réutiliser",
+    "multisig.header_desc": "Créez un brouillon de proposition MultiSig et consultez l'autorité active du compte en direct avant de coordonner les signatures.",
+    "multisig.alpha_badge": "Alpha",
+    "multisig.blurt_only": "La synchronisation MultiSig n'est actuellement implémentée que pour {chain}.",
+    "multisig.supported_chains": "La synchronisation MultiSig est actuellement implémentée pour {chains}.",
+    "multisig.incoming_title": "Propositions reçues",
+    "multisig.incoming_desc": "Examinez les mises à jour de propositions on-chain avant qu'elles n'entrent dans votre espace MultiSig local.",
+    "multisig.incoming_empty": "Aucune proposition MultiSig reçue en attente.",
+    "multisig.incoming_from": "De @{user}",
+    "multisig.coordination_target": "Cible de coordination",
+    "multisig.accept": "Accepter",
+    "multisig.reject": "Rejeter",
+    "multisig.coordination_hint": "La coordination requiert tous les signataires sélectionnés dans ce brouillon.",
+    "multisig.expiration_hint": "Les transactions MultiSig directes devraient rester dans une limite d'environ {minutes} minutes.",
+    "multisig.expiration_hint_practical": "Il s'agit de l'expiration de la transaction signée elle-même. Si elle expire avant la diffusion finale, les signatures doivent être collectées à nouveau.",
+    "multisig.threshold_hint_onchain": "Visible uniquement parce que ce compte expose déjà une autorité MultiSig on-chain.",
+    "multisig.authority_loading": "Inspection de l'autorité active en direct...",
+    "multisig.authority_ready_desc": "Seuil on-chain : {threshold}. Les autorisations de compte et les clés ci-dessous sont la source de vérité réelle.",
+    "multisig.authority_single_desc": "Ce compte signe normalement on-chain avec une seule autorité active. Votre coordination MultiSig pratique se déroule toujours ci-dessus, au niveau du brouillon.",
+    "multisig.authority_ready_badge": "Prêt",
+    "multisig.authority_single_badge": "Signataire unique",
+    "multisig.authority_no_accounts": "Aucun signataire basé sur des comptes n'est défini on-chain.",
+    "multisig.authority_reference_hint": "Ceci est une vue de référence de l'autorité on-chain en direct du compte initiateur. Elle ne modifie pas le quorum de coordination de ce brouillon.",
+    "multisig.username_placeholder": "nom d'utilisateur",
+    "multisig.add": "Ajouter",
+    "multisig.signers_empty": "Aucun signataire de proposition sélectionné pour l'instant.",
+    "multisig.target_account": "Compte cible",
+    "multisig.target_default": "Par défaut : @{user}",
+    "multisig.amount_vests": "Montant (VESTS)",
+    "multisig.amount_chain": "Montant ({chain})",
+    "multisig.undelegate_hint": "Cette proposition retirera l'intégralité de la délégation de power du compte sélectionné en définissant le montant de la délégation à zéro.",
+    "multisig.memo": "Mémo",
+    "multisig.memo_placeholder": "Note facultative",
+    "multisig.generated": "Généré",
+    "multisig.draft_desc": "Exportez ce JSON pour coordonner les signatures manuellement, en attendant que nous terminions le flux de transport MultiSig complet.",
+    "multisig.copied": "Copié",
+    "multisig.copy": "Copier",
+    "multisig.saved_title": "Propositions enregistrées",
+    "multisig.saved_desc": "Conservez ici les brouillons locaux pendant que le portefeuille synchronise les mises à jour des signataires à partir des événements MultiSig on-chain.",
+    "multisig.refresh_chain": "Actualiser depuis la chaîne",
+    "multisig.refreshing_chain": "Actualisation...",
+    "multisig.proposal_label": "Libellé de la proposition",
+    "multisig.save": "Enregistrer",
+    "multisig.saved_empty": "Aucune proposition MultiSig enregistrée pour l'instant.",
+    "multisig.signers_count": "signataires",
+    "multisig.required_signers": "Signataires requis",
+    "multisig.coordination": "Coordination",
+    "multisig.on_chain": "On-chain",
+    "multisig.threshold_mismatch": "Le seuil de coordination du brouillon diffère du seuil actuel de l'autorité on-chain.",
+    "multisig.signed_by": "Signé par",
+    "multisig.broadcasted_tx": "Diffusée",
+    "multisig.timeline_title": "Historique de la proposition",
+    "multisig.timeline_empty": "Aucun historique pour l'instant.",
+    "multisig.timeline_created": "Créée",
+    "multisig.timeline_signed": "Signée",
+    "multisig.timeline_broadcasted": "Diffusée",
+    "multisig.timeline_expired": "Expirée",
+    "multisig.status_pending": "Signatures en attente",
+    "multisig.status_broadcasted": "Diffusée",
+    "multisig.status_expired": "Expirée",
+    "multisig.load": "Charger",
+    "multisig.delete": "Supprimer",
+    "multisig.signed": "Signée",
+    "multisig.sign": "Signer",
+    "multisig.no_local_signer": "Aucun signataire local",
+    "multisig.signer_unavailable": "Indisponible",
+    "multisig.delete_initiator_only": "Seul l'initiateur peut supprimer cette proposition de tous les appareils.",
+    "multisig.validation_hint": "Remplissez les champs obligatoires marqués d'un * avant d'enregistrer.",
+    "multisig.validation_required": "Remplissez les champs obligatoires avant d'enregistrer cette proposition.",
+    "multisig.broadcast": "Diffuser",
+    "multisig.import_desc": "Collez ici un paquet de proposition partagé pour l'importer sur cet appareil.",
+    "multisig.import_package": "Importer le paquet",
+    "multisig.sync_refreshed": "Synchronisé depuis la chaîne.",
+    "multisig.sync_no_updates": "Aucune nouvelle mise à jour MultiSig on-chain trouvée.",
+    "multisig.sync_failed": "Échec de l'actualisation des mises à jour MultiSig depuis la chaîne.",
+    "multisig.expired_at": "Expirée le",
+    "multisig.sign_expired_blocked": "Cette proposition a expiré. Réutilisez-la pour en générer une nouvelle.",
+    "multisig.broadcast_expired_blocked": "Cette proposition a expiré. Réutilisez-la pour en générer une nouvelle.",
+    "multisig.op_transfer": "Transfert",
+    "multisig.op_delegate": "Déléguer Power",
+    "multisig.op_undelegate": "Retirer la délégation de Power",
+    "multisig.op_powerup": "Power Up",
+    "multisig.no_accounts": "Aucun compte {chain} importé",
+    "multisig.operation_preview": "Aperçu de l'opération",
+    "multisig.proposal_draft": "Brouillon de proposition",
+    "multisig.create_section": "Créer une proposition",
+    "multisig.create_desc": "Créez la proposition ici, puis enregistrez-la pour commencer à collecter les signatures.",
+    "multisig.jump_active": "Aller à la proposition active",
+    "multisig.preview_collapsed": "Réduit par défaut pour garder le formulaire lisible.",
+    "multisig.preview_expanded": "Données brutes de l'opération visibles pour vérification.",
+    "multisig.draft_collapsed": "Réduit par défaut pour garder l'attention sur les propositions actives.",
+    "multisig.draft_expanded": "JSON brut du brouillon visible pour vérification manuelle et export.",
+    "multisig.broadcasted_details": "Détails de la proposition diffusée",
+    "multisig.broadcasted_collapsed": "Réduit par défaut après une diffusion réussie.",
+    "multisig.broadcasted_expanded": "Historique complet et actions visibles.",
+    "multisig.hide_broadcasted_details": "Masquer",
+    "power.stop_powerdown_confirm": "Ceci arrêtera votre power down actif.",
+    "power.operation_type": "Type d'opération"
   },
   de: {
     "landing.welcome": "Willkommen zurück",
@@ -7265,7 +7296,115 @@ const translations = {
     "rc.success": "RC-Delegation erfolgreich aktualisiert!",
     "rc.not_available": "RC nicht verfügbar",
     "rc.delegate_info": "RC-Delegation ermöglicht Konten, mehr Operationen auf Hive durchzuführen.",
-    "rc.undelegate_info": "Dies wird die RC-Delegation von diesem Konto entfernen."
+    "rc.undelegate_info": "Dies wird die RC-Delegation von diesem Konto entfernen.",
+    "common.confirm_operation": "Vorgang bestätigen",
+    "multisig.progress_title": "Fortschritt der MultiSig-Autorisierung",
+    "multisig.status_ready": "Bereit zum Senden",
+    "multisig.status_collecting": "Signaturen werden gesammelt",
+    "multisig.weight_label": "Gewicht",
+    "multisig.threshold_label": "Schwelle",
+    "multisig.authorities_title": "Erforderliche Autoritäten",
+    "multisig.you_label": "(SIE)",
+    "multisig.how_it_works": "**So funktioniert es:** Dieses Konto ist durch mehrere Signaturen geschützt. Jeder Unterzeichner hat ein bestimmtes „Gewicht“. Sobald das Gesamtgewicht die „Schwelle“ von {threshold} erreicht, kann die Transaktion offiziell an die Blockchain gesendet werden.",
+    "multisig.success_done": "Transaktion abgeschlossen!",
+    "multisig.reuse": "Wiederverwenden",
+    "multisig.header_desc": "Erstellen Sie einen MultiSig-Vorschlagsentwurf und prüfen Sie die aktuelle Autorität des Kontos, bevor Sie die Signaturen koordinieren.",
+    "multisig.alpha_badge": "Alpha",
+    "multisig.blurt_only": "Die MultiSig-Synchronisierung ist derzeit nur für {chain} implementiert.",
+    "multisig.supported_chains": "Die MultiSig-Synchronisierung ist derzeit für {chains} implementiert.",
+    "multisig.incoming_title": "Eingehende Vorschläge",
+    "multisig.incoming_desc": "Prüfen Sie On-Chain-Aktualisierungen von Vorschlägen, bevor sie in Ihren lokalen MultiSig-Bereich gelangen.",
+    "multisig.incoming_empty": "Keine ausstehenden eingehenden MultiSig-Vorschläge.",
+    "multisig.incoming_from": "Von @{user}",
+    "multisig.coordination_target": "Koordinationsziel",
+    "multisig.accept": "Annehmen",
+    "multisig.reject": "Ablehnen",
+    "multisig.coordination_hint": "Die Koordination erfordert alle in diesem Entwurf ausgewählten Unterzeichner.",
+    "multisig.expiration_hint": "Direkte MultiSig-Transaktionen sollten innerhalb von etwa {minutes} Minuten bleiben.",
+    "multisig.expiration_hint_practical": "Dies ist der Ablauf der signierten Transaktion selbst. Läuft sie vor dem endgültigen Senden ab, müssen die Signaturen erneut gesammelt werden.",
+    "multisig.threshold_hint_onchain": "Nur sichtbar, weil dieses Konto bereits eine MultiSig-Autorität On-Chain bereitstellt.",
+    "multisig.authority_loading": "Aktuelle aktive Autorität wird geprüft...",
+    "multisig.authority_ready_desc": "On-Chain-Schwelle {threshold}. Konto-Autorisierungen und Schlüssel unten sind die maßgebliche Quelle.",
+    "multisig.authority_single_desc": "Dieses Konto signiert On-Chain normal mit einer einzigen aktiven Autorität. Ihre praktische MultiSig-Koordination findet weiterhin oben auf Entwurfsebene statt.",
+    "multisig.authority_ready_badge": "Bereit",
+    "multisig.authority_single_badge": "Einzelner Unterzeichner",
+    "multisig.authority_no_accounts": "Keine kontobasierten Unterzeichner On-Chain definiert.",
+    "multisig.authority_reference_hint": "Dies ist eine Referenzansicht der aktuellen On-Chain-Autorität des initiierenden Kontos. Sie ändert nicht das Koordinationsquorum dieses Entwurfs.",
+    "multisig.username_placeholder": "benutzername",
+    "multisig.add": "Hinzufügen",
+    "multisig.signers_empty": "Noch keine Unterzeichner für den Vorschlag ausgewählt.",
+    "multisig.target_account": "Zielkonto",
+    "multisig.target_default": "Standard: @{user}",
+    "multisig.amount_vests": "Betrag (VESTS)",
+    "multisig.amount_chain": "Betrag ({chain})",
+    "multisig.undelegate_hint": "Dieser Vorschlag hebt die gesamte Power-Delegierung vom ausgewählten Konto auf, indem der Delegierungsbetrag auf null gesetzt wird.",
+    "multisig.memo": "Memo",
+    "multisig.memo_placeholder": "Optionale Notiz",
+    "multisig.generated": "Erstellt",
+    "multisig.draft_desc": "Exportieren Sie dieses JSON, um die Signaturen manuell zu koordinieren, bis wir den vollständigen MultiSig-Transportablauf fertigstellen.",
+    "multisig.copied": "Kopiert",
+    "multisig.copy": "Kopieren",
+    "multisig.saved_title": "Gespeicherte Vorschläge",
+    "multisig.saved_desc": "Bewahren Sie lokale Entwürfe hier auf, während die Wallet Aktualisierungen der Unterzeichner aus On-Chain-MultiSig-Ereignissen synchronisiert.",
+    "multisig.refresh_chain": "Von der Chain aktualisieren",
+    "multisig.refreshing_chain": "Wird aktualisiert...",
+    "multisig.proposal_label": "Bezeichnung des Vorschlags",
+    "multisig.save": "Speichern",
+    "multisig.saved_empty": "Noch keine gespeicherten MultiSig-Vorschläge.",
+    "multisig.signers_count": "Unterzeichner",
+    "multisig.required_signers": "Erforderliche Unterzeichner",
+    "multisig.coordination": "Koordination",
+    "multisig.on_chain": "On-Chain",
+    "multisig.threshold_mismatch": "Die Koordinationsschwelle des Entwurfs weicht von der aktuellen On-Chain-Autoritätsschwelle ab.",
+    "multisig.signed_by": "Signiert von",
+    "multisig.broadcasted_tx": "Gesendet",
+    "multisig.timeline_title": "Verlauf des Vorschlags",
+    "multisig.timeline_empty": "Noch kein Verlauf.",
+    "multisig.timeline_created": "Erstellt",
+    "multisig.timeline_signed": "Signiert",
+    "multisig.timeline_broadcasted": "Gesendet",
+    "multisig.timeline_expired": "Abgelaufen",
+    "multisig.status_pending": "Ausstehende Signaturen",
+    "multisig.status_broadcasted": "Gesendet",
+    "multisig.status_expired": "Abgelaufen",
+    "multisig.load": "Laden",
+    "multisig.delete": "Löschen",
+    "multisig.signed": "Signiert",
+    "multisig.sign": "Signieren",
+    "multisig.no_local_signer": "Kein lokaler Unterzeichner",
+    "multisig.signer_unavailable": "Nicht verfügbar",
+    "multisig.delete_initiator_only": "Nur der Initiator kann diesen Vorschlag von allen Geräten löschen.",
+    "multisig.validation_hint": "Füllen Sie die mit * markierten Pflichtfelder aus, bevor Sie speichern.",
+    "multisig.validation_required": "Füllen Sie die Pflichtfelder aus, bevor Sie diesen Vorschlag speichern.",
+    "multisig.broadcast": "Senden",
+    "multisig.import_desc": "Fügen Sie hier ein geteiltes Vorschlagspaket ein, um es auf diesem Gerät zu importieren.",
+    "multisig.import_package": "Paket importieren",
+    "multisig.sync_refreshed": "Von der Chain synchronisiert.",
+    "multisig.sync_no_updates": "Keine neuen On-Chain-MultiSig-Aktualisierungen gefunden.",
+    "multisig.sync_failed": "MultiSig-Aktualisierungen konnten nicht von der Chain abgerufen werden.",
+    "multisig.expired_at": "Abgelaufen am",
+    "multisig.sign_expired_blocked": "Dieser Vorschlag ist abgelaufen. Verwenden Sie ihn erneut, um einen neuen zu erstellen.",
+    "multisig.broadcast_expired_blocked": "Dieser Vorschlag ist abgelaufen. Verwenden Sie ihn erneut, um einen neuen zu erstellen.",
+    "multisig.op_transfer": "Überweisung",
+    "multisig.op_delegate": "Power delegieren",
+    "multisig.op_undelegate": "Power-Delegierung aufheben",
+    "multisig.op_powerup": "Power Up",
+    "multisig.no_accounts": "Keine {chain}-Konten importiert",
+    "multisig.operation_preview": "Vorschau des Vorgangs",
+    "multisig.proposal_draft": "Vorschlagsentwurf",
+    "multisig.create_section": "Vorschlag erstellen",
+    "multisig.create_desc": "Erstellen Sie den Vorschlag hier und speichern Sie ihn dann, um mit dem Sammeln von Signaturen zu beginnen.",
+    "multisig.jump_active": "Zum aktiven Vorschlag springen",
+    "multisig.preview_collapsed": "Standardmäßig eingeklappt, damit das Formular übersichtlich bleibt.",
+    "multisig.preview_expanded": "Rohdaten des Vorgangs zur Prüfung sichtbar.",
+    "multisig.draft_collapsed": "Standardmäßig eingeklappt, damit der Fokus auf den aktiven Vorschlägen bleibt.",
+    "multisig.draft_expanded": "Roh-JSON des Entwurfs zur manuellen Prüfung und zum Export sichtbar.",
+    "multisig.broadcasted_details": "Details des gesendeten Vorschlags",
+    "multisig.broadcasted_collapsed": "Nach erfolgreichem Senden standardmäßig eingeklappt.",
+    "multisig.broadcasted_expanded": "Vollständiger Verlauf und Aktionen sichtbar.",
+    "multisig.hide_broadcasted_details": "Ausblenden",
+    "power.stop_powerdown_confirm": "Dies stoppt Ihren aktiven Power Down.",
+    "power.operation_type": "Vorgangstyp"
   },
   it: {
     "landing.welcome": "Bentornato",
@@ -7718,7 +7857,115 @@ const translations = {
     "rc.success": "Delegazione RC aggiornata con successo!",
     "rc.not_available": "RC Non Disponibile",
     "rc.delegate_info": "Delegare RC permette agli account di eseguire più operazioni su Hive.",
-    "rc.undelegate_info": "Questo rimuoverà la delegazione RC da questo account."
+    "rc.undelegate_info": "Questo rimuoverà la delegazione RC da questo account.",
+    "common.confirm_operation": "Conferma operazione",
+    "multisig.progress_title": "Avanzamento dell'autorizzazione MultiSig",
+    "multisig.status_ready": "Pronta per la trasmissione",
+    "multisig.status_collecting": "Raccolta delle firme",
+    "multisig.weight_label": "Peso",
+    "multisig.threshold_label": "Soglia",
+    "multisig.authorities_title": "Autorità richieste",
+    "multisig.you_label": "(TU)",
+    "multisig.how_it_works": '**Come funziona:** questo account è protetto da firme multiple. Ogni firmatario ha uno specifico "Peso". Quando il peso totale raggiunge la "Soglia" di {threshold}, la transazione può essere trasmessa ufficialmente alla blockchain.',
+    "multisig.success_done": "Transazione completata!",
+    "multisig.reuse": "Riutilizza",
+    "multisig.header_desc": "Crea una bozza di proposta MultiSig e controlla l'autorità attiva dell'account in tempo reale prima di coordinare le firme.",
+    "multisig.alpha_badge": "Alpha",
+    "multisig.blurt_only": "La sincronizzazione MultiSig è attualmente implementata solo per {chain}.",
+    "multisig.supported_chains": "La sincronizzazione MultiSig è attualmente implementata per {chains}.",
+    "multisig.incoming_title": "Proposte in arrivo",
+    "multisig.incoming_desc": "Controlla gli aggiornamenti delle proposte on-chain prima che entrino nella tua area MultiSig locale.",
+    "multisig.incoming_empty": "Nessuna proposta MultiSig in arrivo in sospeso.",
+    "multisig.incoming_from": "Da @{user}",
+    "multisig.coordination_target": "Destinazione del coordinamento",
+    "multisig.accept": "Accetta",
+    "multisig.reject": "Rifiuta",
+    "multisig.coordination_hint": "Il coordinamento richiede tutti i firmatari selezionati in questa bozza.",
+    "multisig.expiration_hint": "Le transazioni MultiSig dirette dovrebbero restare entro circa {minutes} minuti.",
+    "multisig.expiration_hint_practical": "Questa è la scadenza della transazione firmata stessa. Se scade prima della trasmissione finale, le firme devono essere raccolte di nuovo.",
+    "multisig.threshold_hint_onchain": "Visibile solo perché questo account espone già un'autorità MultiSig on-chain.",
+    "multisig.authority_loading": "Controllo dell'autorità attiva in tempo reale...",
+    "multisig.authority_ready_desc": "Soglia on-chain {threshold}. Le autorizzazioni degli account e le chiavi qui sotto sono la vera fonte di verità.",
+    "multisig.authority_single_desc": "Questo account firma normalmente on-chain con una singola autorità attiva. Il tuo coordinamento MultiSig pratico avviene comunque qui sopra, a livello di bozza.",
+    "multisig.authority_ready_badge": "Pronto",
+    "multisig.authority_single_badge": "Firmatario singolo",
+    "multisig.authority_no_accounts": "Nessun firmatario basato su account definito on-chain.",
+    "multisig.authority_reference_hint": "Questa è una vista di riferimento dell'autorità on-chain in tempo reale dell'account iniziatore. Non modifica il quorum di coordinamento di questa bozza.",
+    "multisig.username_placeholder": "nome utente",
+    "multisig.add": "Aggiungi",
+    "multisig.signers_empty": "Nessun firmatario della proposta selezionato finora.",
+    "multisig.target_account": "Account di destinazione",
+    "multisig.target_default": "Predefinito: @{user}",
+    "multisig.amount_vests": "Importo (VESTS)",
+    "multisig.amount_chain": "Importo ({chain})",
+    "multisig.undelegate_hint": "Questa proposta revocherà l'intera delega di power dall'account selezionato impostando l'importo della delega a zero.",
+    "multisig.memo": "Memo",
+    "multisig.memo_placeholder": "Nota facoltativa",
+    "multisig.generated": "Generato",
+    "multisig.draft_desc": "Esporta questo JSON per coordinare le firme manualmente mentre completiamo il flusso di trasporto MultiSig completo.",
+    "multisig.copied": "Copiato",
+    "multisig.copy": "Copia",
+    "multisig.saved_title": "Proposte salvate",
+    "multisig.saved_desc": "Tieni qui le bozze locali mentre il wallet sincronizza gli aggiornamenti dei firmatari dagli eventi MultiSig on-chain.",
+    "multisig.refresh_chain": "Aggiorna dalla chain",
+    "multisig.refreshing_chain": "Aggiornamento...",
+    "multisig.proposal_label": "Etichetta della proposta",
+    "multisig.save": "Salva",
+    "multisig.saved_empty": "Nessuna proposta MultiSig salvata finora.",
+    "multisig.signers_count": "firmatari",
+    "multisig.required_signers": "Firmatari richiesti",
+    "multisig.coordination": "Coordinamento",
+    "multisig.on_chain": "On-chain",
+    "multisig.threshold_mismatch": "La soglia di coordinamento della bozza è diversa dall'attuale soglia dell'autorità on-chain.",
+    "multisig.signed_by": "Firmato da",
+    "multisig.broadcasted_tx": "Trasmessa",
+    "multisig.timeline_title": "Cronologia della proposta",
+    "multisig.timeline_empty": "Nessuna cronologia finora.",
+    "multisig.timeline_created": "Creata",
+    "multisig.timeline_signed": "Firmata",
+    "multisig.timeline_broadcasted": "Trasmessa",
+    "multisig.timeline_expired": "Scaduta",
+    "multisig.status_pending": "Firme in sospeso",
+    "multisig.status_broadcasted": "Trasmessa",
+    "multisig.status_expired": "Scaduta",
+    "multisig.load": "Carica",
+    "multisig.delete": "Elimina",
+    "multisig.signed": "Firmata",
+    "multisig.sign": "Firma",
+    "multisig.no_local_signer": "Nessun firmatario locale",
+    "multisig.signer_unavailable": "Non disponibile",
+    "multisig.delete_initiator_only": "Solo l'iniziatore può eliminare questa proposta da tutti i dispositivi.",
+    "multisig.validation_hint": "Compila i campi obbligatori contrassegnati con * prima di salvare.",
+    "multisig.validation_required": "Compila i campi obbligatori prima di salvare questa proposta.",
+    "multisig.broadcast": "Trasmetti",
+    "multisig.import_desc": "Incolla qui un pacchetto di proposta condiviso per importarlo su questo dispositivo.",
+    "multisig.import_package": "Importa pacchetto",
+    "multisig.sync_refreshed": "Sincronizzato dalla chain.",
+    "multisig.sync_no_updates": "Nessun nuovo aggiornamento MultiSig on-chain trovato.",
+    "multisig.sync_failed": "Impossibile aggiornare gli aggiornamenti MultiSig dalla chain.",
+    "multisig.expired_at": "Scaduta il",
+    "multisig.sign_expired_blocked": "Questa proposta è scaduta. Riutilizzala per generarne una nuova.",
+    "multisig.broadcast_expired_blocked": "Questa proposta è scaduta. Riutilizzala per generarne una nuova.",
+    "multisig.op_transfer": "Trasferimento",
+    "multisig.op_delegate": "Delega Power",
+    "multisig.op_undelegate": "Revoca delega Power",
+    "multisig.op_powerup": "Power Up",
+    "multisig.no_accounts": "Nessun account {chain} importato",
+    "multisig.operation_preview": "Anteprima dell'operazione",
+    "multisig.proposal_draft": "Bozza della proposta",
+    "multisig.create_section": "Crea proposta",
+    "multisig.create_desc": "Crea qui la proposta, poi salvala per iniziare a raccogliere le firme.",
+    "multisig.jump_active": "Vai alla proposta attiva",
+    "multisig.preview_collapsed": "Compressa per impostazione predefinita per mantenere il modulo ordinato.",
+    "multisig.preview_expanded": "Payload grezzo dell'operazione visibile per la verifica.",
+    "multisig.draft_collapsed": "Compressa per impostazione predefinita per mantenere l'attenzione sulle proposte attive.",
+    "multisig.draft_expanded": "JSON grezzo della bozza visibile per la verifica manuale e l'esportazione.",
+    "multisig.broadcasted_details": "Dettagli della proposta trasmessa",
+    "multisig.broadcasted_collapsed": "Compressa per impostazione predefinita dopo una trasmissione riuscita.",
+    "multisig.broadcasted_expanded": "Cronologia completa e azioni visibili.",
+    "multisig.hide_broadcasted_details": "Nascondi",
+    "power.stop_powerdown_confirm": "Questo fermerà il tuo power down attivo.",
+    "power.operation_type": "Tipo di operazione"
   }
 };
 const LanguageProvider = ({ children }) => {
@@ -11246,10 +11493,10 @@ function isObject(value) {
 }
 
 const parser = /*#__PURE__*/Object.freeze(/*#__PURE__*/Object.defineProperty({
-    __proto__: null,
-    Decoder,
-    Encoder,
-    get PacketType () { return PacketType; }
+  __proto__: null,
+  Decoder,
+  Encoder,
+  get PacketType () { return PacketType; }
 }, Symbol.toStringTag, { value: 'Module' }));
 
 function on(obj, ev, fn) {
@@ -20467,9 +20714,6 @@ function AppContent() {
     };
   }, []);
   reactExports.useEffect(() => {
-    clearLegacyChatData();
-  }, []);
-  reactExports.useEffect(() => {
     bridgeService.onValidatePIN = async (pin) => {
       try {
         let vault = await unlockVault(pin);
@@ -21117,8 +21361,8 @@ function AppContent() {
 }
 
 const App$1 = /*#__PURE__*/Object.freeze(/*#__PURE__*/Object.defineProperty({
-    __proto__: null,
-    default: App
+  __proto__: null,
+  default: App
 }, Symbol.toStringTag, { value: 'Module' }));
 
 export { App$1 as A, WebPlugin as W };

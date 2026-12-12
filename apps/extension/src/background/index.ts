@@ -8,21 +8,6 @@ import { refreshHistoryForAccounts, refreshHistoryFromSession } from './history'
 
 declare var chrome: any;
 
-// Clears what the removed chat feature left on installs that had it: a keep-alive
-// alarm, stored credentials, a push subscription and the unread badge.
-chrome.runtime.onInstalled.addListener(async () => {
-    try {
-        chrome.alarms.clear('offscreenKeepAlive');
-        await chrome.storage.local.remove(['gravity_chat_creds', 'gravity_push_sub']);
-        chrome.action.setBadgeText({ text: '' });
-        // @ts-ignore
-        const subscription = await self.registration?.pushManager?.getSubscription();
-        await subscription?.unsubscribe();
-    } catch (e) {
-        console.warn('Gravity: could not remove the old chat data', e);
-    }
-});
-
 chrome.alarms.onAlarm.addListener((alarm: any) => {
     if (alarm.name === 'rpcBenchmark') {
         runBenchmark();
