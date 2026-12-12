@@ -7,8 +7,3 @@ declare module '@blurtfoundation/blurtjs' {
     export const config: any;
     export const utils: any;
 }
-
-declare module 'hive-tx' {
-    const content: any;
-    export default content;
-}
