@@ -20,6 +20,9 @@ export default defineConfig({
     }),
   ],
   resolve: {
+    // packages/shared has its own copy of these. Capacitor keeps its plugin
+    // registry per copy, so the bundle must contain only the app's copy.
+    dedupe: ['@capacitor/core', '@capacitor/preferences'],
     alias: {
       'gravity-shared': path.resolve(__dirname, '../../packages/shared'),
       '@components': path.resolve(__dirname, '../../packages/shared/components'),
